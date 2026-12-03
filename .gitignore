@@ -1,0 +1,49 @@
+# Ignore new files by default; only the collaboration files below belong in Git.
+*
+!/.gitignore
+!/README.md
+!/pyproject.toml
+!/requirements.txt
+!/assets/
+!/assets/icon.svg
+
+# Share Python and MATLAB source, tests, and reusable run scripts.
+!/src/
+!/src/**/
+!/src/**/*.py
+!/src/**/*.m
+!/src/.gitkeep
+!/tests/
+!/tests/**/
+!/tests/**/*.py
+!/tests/**/*.m
+!/tests/.gitkeep
+!/scripts/
+!/scripts/**/
+!/scripts/**/*.py
+!/scripts/**/*.m
+!/scripts/**/*.sh
+!/scripts/.gitkeep
+
+# Share example and experiment configs. Keep personal settings in _local/private/.
+!/configs/
+!/configs/*.example.yaml
+!/configs/*.example.yml
+!/configs/*.example.json
+!/configs/experiments/
+!/configs/experiments/*.yaml
+!/configs/experiments/.gitkeep
+
+# Keep project agent instructions local, even if more Markdown is allowed later.
+/AGENTS.md
+
+# Exclude local workspaces, environments, and build artifacts even under shared paths.
+_local/
+.*/
+venv/
+__pycache__/
+build/
+dist/
+node_modules/
+.env
+.env.*
