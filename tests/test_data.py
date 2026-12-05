@@ -76,6 +76,8 @@ class DataTest(unittest.TestCase):
         self.assertEqual(tuple(val_eeg.shape), (1, 63, 250))
         self.assertEqual(tuple(val_gallery.shape), (1, 1024))
         self.assertEqual(val_labels.tolist(), [0])
+        self.assertTrue(torch.equal(val_eeg[0], torch.from_numpy(train[0].mean(axis=0))))
+        self.assertTrue(torch.equal(val_gallery[0], image_features[0]))
 
         test_eeg, test_gallery, test_labels = build_test(test, image_features[:4])
         self.assertEqual(tuple(test_eeg.shape), (4, 63, 250))
