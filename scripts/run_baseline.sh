@@ -82,14 +82,24 @@ for gpu in $(seq 0 $((NUM_GPUS - 1))); do
   if [ -n "$MAX_EPOCHS" ]; then extra+=(--max-epochs "$MAX_EPOCHS"); fi
   if [ -n "$FINAL_EPOCHS" ]; then extra+=(--final-epochs "$FINAL_EPOCHS"); fi
   echo "gpu=$gpu subjects=$list" | tee -a "$RUN_DIR/manifest.txt"
-  CUDA_VISIBLE_DEVICES="$gpu" "$PYTHON" -u -m bci.train \
-    --config "$CONFIG" \
-    --subjects "$list" \
-    --run-id "$RUN_ID" \
-    --output-root "$RUNS_DIR" \
-    --stage "$STAGE" \
-    "${extra[@]}" \
-    > "$LOG_DIR/gpu${gpu}.log" 2>&1 &
+  if [ ${#extra[@]} -gt 0 ]; then
+    CUDA_VISIBLE_DEVICES="$gpu" "$PYTHON" -u -m bci.train \
+      --config "$CONFIG" \
+      --subjects "$list" \
+      --run-id "$RUN_ID" \
+      --output-root "$RUNS_DIR" \
+      --stage "$STAGE" \
+      "${extra[@]}" \
+      > "$LOG_DIR/gpu${gpu}.log" 2>&1 &
+  else
+    CUDA_VISIBLE_DEVICES="$gpu" "$PYTHON" -u -m bci.train \
+      --config "$CONFIG" \
+      --subjects "$list" \
+      --run-id "$RUN_ID" \
+      --output-root "$RUNS_DIR" \
+      --stage "$STAGE" \
+      > "$LOG_DIR/gpu${gpu}.log" 2>&1 &
+  fi
   pids+=("$!")
 done
 
