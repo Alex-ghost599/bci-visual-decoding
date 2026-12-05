@@ -1,0 +1,425 @@
+"""Train and evaluate the ATM-S retrieval baseline for one or more subjects.
+
+Protocol:
+1. Selection stage: train on 1,454 of the 1,654 training concepts and select
+   the epoch on 200 held-out training concepts. Validation queries use images
+   1..9 of each held-out concept and the concept's image 0 as the gallery item.
+2. Final stage: retrain from scratch on all 1,654 training concepts for the
+   selected number of epochs, then evaluate once on the 200 official test
+   images. Test repetitions are averaged exactly as in the reference protocol.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch.utils.data import DataLoader
+
+from bci.data import (
+    build_test,
+    build_training_dataset,
+    build_validation,
+    data_paths,
+    load_eeg,
+    load_features,
+    make_split,
+    resolve_data_root,
+    subject_index,
+)
+from bci.metrics import retrieval_metrics
+from bci.model import ATMS, ClipLoss
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--subjects", required=True, help="Comma-separated subject ids")
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--output-root", required=True)
+    parser.add_argument("--max-epochs", type=int, default=None)
+    parser.add_argument("--final-epochs", type=int, default=None, help="Skip selection and use this epoch count")
+    parser.add_argument("--stage", choices=["both", "select", "final"], default="both")
+    parser.add_argument("--max-batches", type=int, default=None, help="Debug limit per epoch")
+    return parser.parse_args()
+
+
+def save_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    tmp.replace(path)
+
+
+def set_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.benchmark = True
+
+
+def build_model(config: dict) -> ATMS:
+    model_config = config["model"]
+    return ATMS(
+        num_subjects=model_config["num_subjects"],
+        num_channels=model_config["num_channels"],
+        seq_len=model_config["seq_len"],
+        d_model=model_config["d_model"],
+        n_heads=model_config["n_heads"],
+        d_ff=model_config["d_ff"],
+        dropout=model_config["dropout"],
+        layers=model_config["layers"],
+    )
+
+
+def train_one_epoch(
+    model: ATMS,
+    loader: DataLoader,
+    optimizer: torch.optim.Optimizer,
+    device: torch.device,
+    subject_id: int,
+    config: dict,
+) -> float:
+    model.train()
+    loss_fn = ClipLoss()
+    alpha = float(config["train"]["alpha"])
+    grad_clip = float(config["train"]["grad_clip"])
+    log_every = int(config["train"]["log_every"])
+    max_batches = config["train"].get("max_batches")
+    total_loss = 0.0
+    total_batches = 0
+    started = time.time()
+
+    for batch_index, (eeg, image_features, text_features) in enumerate(loader, start=1):
+        eeg = eeg.to(device, non_blocking=True)
+        image_features = image_features.to(device, non_blocking=True)
+        text_features = text_features.to(device, non_blocking=True)
+        subject_ids = torch.full((eeg.size(0),), subject_id, dtype=torch.long, device=device)
+
+        optimizer.zero_grad(set_to_none=True)
+        embeddings = model(eeg, subject_ids)
+        image_loss = loss_fn(embeddings, image_features, model.logit_scale)
+        text_loss = loss_fn(embeddings, text_features, model.logit_scale)
+        loss = alpha * image_loss + (1.0 - alpha) * text_loss
+        loss.backward()
+        if grad_clip > 0:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        optimizer.step()
+
+        total_loss += float(loss.detach().item())
+        total_batches += 1
+        if log_every and batch_index % log_every == 0:
+            elapsed = time.time() - started
+            print(
+                f"  batch {batch_index}/{len(loader)} loss={total_loss / total_batches:.4f} "
+                f"elapsed={elapsed:.1f}s",
+                flush=True,
+            )
+        if max_batches and batch_index >= int(max_batches):
+            break
+
+    return total_loss / max(total_batches, 1)
+
+
+@torch.no_grad()
+def evaluate(
+    model: ATMS,
+    eeg: torch.Tensor,
+    gallery: torch.Tensor,
+    labels: torch.Tensor,
+    device: torch.device,
+    subject_id: int,
+    batch_size: int = 256,
+) -> dict:
+    model.eval()
+    gallery = gallery.to(device).float()
+    embeddings = []
+    for start in range(0, eeg.size(0), batch_size):
+        chunk = eeg[start : start + batch_size].to(device)
+        subject_ids = torch.full((chunk.size(0),), subject_id, dtype=torch.long, device=device)
+        embeddings.append(model(chunk, subject_ids).float())
+    embeddings = torch.cat(embeddings, dim=0)
+    return retrieval_metrics(embeddings, gallery, labels.to(device), model.logit_scale.detach())
+
+
+def make_loader(dataset, batch_size: int) -> DataLoader:
+    return DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=0,
+        pin_memory=torch.cuda.is_available(),
+        drop_last=True,
+    )
+
+
+def run_selection(
+    subject: str,
+    config: dict,
+    data_root: Path,
+    output_dir: Path,
+    max_epochs: int,
+    max_batches: int | None = None,
+) -> tuple[int, dict]:
+    seed = int(config["protocol"]["seed"]) + subject_index(subject)
+    set_seed(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if max_batches:
+        config["train"]["max_batches"] = max_batches
+
+    train_path, _, train_features_path, _ = data_paths(data_root, subject)
+    print(f"[{subject}] loading training EEG from {train_path}", flush=True)
+    data, _, channels = load_eeg(train_path)
+    if data.shape[2] != config["model"]["num_channels"]:
+        raise ValueError(f"Unexpected channel count for {subject}: {data.shape}")
+    image_features, text_features = load_features(train_features_path)
+    if image_features.shape[0] != data.shape[0]:
+        raise ValueError(f"Image features do not align with training images: {image_features.shape}")
+    print(
+        f"[{subject}] EEG={tuple(data.shape)} channels={len(channels)} "
+        f"image_features={tuple(image_features.shape)} text_features={tuple(text_features.shape)}",
+        flush=True,
+    )
+
+    split = make_split(
+        n_concepts=data.shape[0] // 10,
+        n_val=int(config["protocol"]["n_val_concepts"]),
+        seed=int(config["protocol"]["seed"]),
+        subject=subject,
+    )
+    train_dataset = build_training_dataset(data, image_features, text_features, split.train_concepts)
+    val_eeg, val_gallery, val_labels = build_validation(
+        data,
+        image_features,
+        split.val_concepts,
+        gallery_image=int(config["protocol"]["val_gallery_image"]),
+        query_images=[int(value) for value in config["protocol"]["val_query_images"]],
+    )
+    print(
+        f"[{subject}] selection train={len(train_dataset)} val={len(val_eeg)} "
+        f"train_concepts={len(split.train_concepts)} val_concepts={len(split.val_concepts)}",
+        flush=True,
+    )
+
+    loader = make_loader(train_dataset, int(config["train"]["batch_size"]))
+    model = build_model(config).to(device)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=float(config["train"]["lr"]),
+        weight_decay=float(config["train"]["weight_decay"]),
+    )
+    best = {"top1": -1.0, "top5": -1.0, "epoch": 0, "train_loss": math.inf}
+    history = []
+    patience = 0
+    started = time.time()
+
+    for epoch in range(1, max_epochs + 1):
+        train_loss = train_one_epoch(
+            model, loader, optimizer, device, subject_index(subject), config
+        )
+        val = evaluate(model, val_eeg, val_gallery, val_labels, device, subject_index(subject))
+        record = {
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "val_top1": val["top1"],
+            "val_top5": val["top5"],
+            "val_n": val["n"],
+        }
+        history.append(record)
+        print(
+            f"[{subject}] SELECT epoch={epoch} train_loss={train_loss:.4f} "
+            f"val_top1={val['top1']:.4f} val_top5={val['top5']:.4f}",
+            flush=True,
+        )
+
+        improved = (val["top1"], val["top5"]) > (best["top1"], best["top5"])
+        if improved:
+            best = {
+                "top1": val["top1"],
+                "top5": val["top5"],
+                "epoch": epoch,
+                "train_loss": train_loss,
+            }
+            patience = 0
+            save_json(output_dir / "best.json", best)
+            torch.save(
+                {
+                    "model": model.state_dict(),
+                    "config": config,
+                    "subject": subject,
+                    "epoch": epoch,
+                    "val": {"top1": val["top1"], "top5": val["top5"]},
+                },
+                output_dir / "best.pt",
+            )
+        else:
+            patience += 1
+
+        if patience >= int(config["train"]["patience"]):
+            print(f"[{subject}] early stopping after {patience} epochs without improvement", flush=True)
+            break
+
+    elapsed = time.time() - started
+    payload = {
+        "subject": subject,
+        "stage": "select",
+        "seed": seed,
+        "best_epoch": best["epoch"],
+        "best_val": {"top1": best["top1"], "top5": best["top5"]},
+        "epochs_run": len(history),
+        "train_seconds": elapsed,
+        "history": history,
+        "config": config,
+        "torch": torch.__version__,
+        "cuda": torch.version.cuda,
+        "device": str(device),
+    }
+    save_json(output_dir / "metrics.json", payload)
+    return int(best["epoch"]), payload
+
+
+def run_final(
+    subject: str,
+    config: dict,
+    data_root: Path,
+    output_dir: Path,
+    epochs: int,
+    max_batches: int | None = None,
+    best_epoch: int | None = None,
+) -> dict:
+    seed = int(config["protocol"]["seed"]) + subject_index(subject)
+    set_seed(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if max_batches:
+        config["train"]["max_batches"] = max_batches
+
+    train_path, test_path, train_features_path, test_features_path = data_paths(data_root, subject)
+    print(f"[{subject}] loading training EEG from {train_path}", flush=True)
+    data, _, _ = load_eeg(train_path)
+    image_features, text_features = load_features(train_features_path)
+    all_concepts = np.arange(data.shape[0] // 10)
+    train_dataset = build_training_dataset(data, image_features, text_features, all_concepts)
+    print(f"[{subject}] final train={len(train_dataset)} epochs={epochs}", flush=True)
+
+    loader = make_loader(train_dataset, int(config["train"]["batch_size"]))
+    model = build_model(config).to(device)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=float(config["train"]["lr"]),
+        weight_decay=float(config["train"]["weight_decay"]),
+    )
+    history = []
+    started = time.time()
+    for epoch in range(1, epochs + 1):
+        train_loss = train_one_epoch(
+            model, loader, optimizer, device, subject_index(subject), config
+        )
+        history.append({"epoch": epoch, "train_loss": train_loss})
+        print(f"[{subject}] FINAL epoch={epoch} train_loss={train_loss:.4f}", flush=True)
+
+    print(f"[{subject}] loading test EEG from {test_path}", flush=True)
+    test_data, _, _ = load_eeg(test_path)
+    test_image_features, _ = load_features(test_features_path)
+    test_eeg, test_gallery, test_labels = build_test(test_data, test_image_features)
+    metrics = evaluate(
+        model,
+        test_eeg,
+        test_gallery,
+        test_labels,
+        device,
+        subject_index(subject),
+    )
+    elapsed = time.time() - started
+    payload = {
+        "subject": subject,
+        "stage": "final",
+        "seed": seed,
+        "epochs": epochs,
+        "best_epoch": best_epoch if best_epoch is not None else epochs,
+        "train_seconds": elapsed,
+        "test": {"n": metrics["n"], "top1": metrics["top1"], "top5": metrics["top5"]},
+        "test_repetitions_averaged": 80,
+        "gallery_size": int(test_gallery.size(0)),
+        "history": history,
+        "config": config,
+        "torch": torch.__version__,
+        "cuda": torch.version.cuda,
+        "device": str(device),
+    }
+    save_json(output_dir / "metrics.json", payload)
+    save_json(output_dir / "per_image_rank.json", {"ranks": metrics["ranks"]})
+    torch.save(
+        {"model": model.state_dict(), "config": config, "subject": subject, "epochs": epochs},
+        output_dir / "model.pt",
+    )
+    print(
+        f"[{subject}] TEST top1={metrics['top1']:.4f} top5={metrics['top5']:.4f} "
+        f"n={metrics['n']}",
+        flush=True,
+    )
+    return payload
+
+
+def run_subject(subject: str, config: dict, data_root: Path, subject_dir: Path, args: argparse.Namespace) -> None:
+    if args.stage in ("both", "select"):
+        select_dir = subject_dir / "select"
+        select_dir.mkdir(parents=True, exist_ok=True)
+        select_epochs = args.max_epochs or int(config["train"]["max_epochs"])
+        best_epoch, _ = run_selection(
+            subject, config, data_root, select_dir, select_epochs, args.max_batches
+        )
+    else:
+        best_epoch = args.final_epochs or int(config["train"]["max_epochs"])
+
+    if args.stage in ("both", "final"):
+        final_dir = subject_dir / "final"
+        final_dir.mkdir(parents=True, exist_ok=True)
+        final_epochs = args.final_epochs or best_epoch
+        run_final(
+            subject, config, data_root, final_dir, final_epochs, args.max_batches, best_epoch
+        )
+
+
+def main() -> int:
+    args = parse_args()
+    with open(args.config, encoding="utf-8") as handle:
+        config = json.load(handle)
+    data_root = resolve_data_root(config)
+    output_root = Path(args.output_root) / args.run_id
+    subjects = [item.strip() for item in args.subjects.split(",") if item.strip()]
+    failures = 0
+
+    for subject in subjects:
+        subject_dir = output_root / subject
+        subject_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            print(f"=== {subject} start {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} ===", flush=True)
+            run_subject(subject, config, data_root, subject_dir, args)
+            print(f"=== {subject} done ===", flush=True)
+        except Exception as exc:  # keep other subjects running on a multi-subject worker
+            failures += 1
+            traceback.print_exc()
+            save_json(
+                subject_dir / "error.json",
+                {"subject": subject, "error": repr(exc), "traceback": traceback.format_exc()},
+            )
+            print(f"=== {subject} FAILED: {exc} ===", flush=True)
+
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

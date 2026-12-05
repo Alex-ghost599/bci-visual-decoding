@@ -32,6 +32,7 @@
 !/configs/*.example.json
 !/configs/experiments/
 !/configs/experiments/*.yaml
+!/configs/experiments/*.json
 !/configs/experiments/.gitkeep
 
 # Keep project agent instructions local, even if more Markdown is allowed later.

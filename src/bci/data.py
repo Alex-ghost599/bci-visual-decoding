@@ -1,0 +1,170 @@
+"""Data loading and deterministic splits for the THINGS-EEG2 ATM release.
+
+The release stores one array per subject:
+    training: (16540, 4, 63, 250)
+    test:     (200, 80, 63, 250)
+Condition order is concept-major, then the 10 images per concept. Each training
+image has four repetitions; each test image has 80 repetitions.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch.utils.data import Dataset
+
+
+def subject_index(subject: str) -> int:
+    """Map sub-01 .. sub-10 to 0 .. 9 for the subject embedding."""
+    digits = "".join(ch for ch in subject if ch.isdigit())
+    if not digits:
+        raise ValueError(f"Cannot parse subject id: {subject}")
+    index = int(digits) - 1
+    if not 0 <= index < 10:
+        raise ValueError(f"Subject out of range: {subject}")
+    return index
+
+
+def load_eeg(path: Path) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    record = np.load(path, allow_pickle=True)
+    if isinstance(record, np.ndarray) and record.shape == ():
+        record = record.item()
+    if not isinstance(record, dict):
+        raise TypeError(f"Unexpected EEG record in {path}: {type(record)}")
+    data = np.asarray(record["preprocessed_eeg_data"], dtype=np.float32)
+    times = np.asarray(record.get("times", []), dtype=np.float32)
+    channels = [str(ch) for ch in record.get("ch_names", [])]
+    if data.ndim != 4:
+        raise ValueError(f"Expected 4-D EEG data in {path}, got {data.shape}")
+    return data, times, channels
+
+
+def load_features(path: Path) -> tuple[torch.Tensor, torch.Tensor]:
+    record = torch.load(path, map_location="cpu")
+    if not isinstance(record, dict) or "img_features" not in record:
+        raise TypeError(f"Unexpected feature record in {path}: {type(record)}")
+    image = record["img_features"].float().contiguous()
+    text = record.get("text_features")
+    if text is None:
+        raise KeyError(f"text_features missing from {path}")
+    text = text.float().contiguous()
+    return image, text
+
+
+@dataclass(frozen=True)
+class Split:
+    train_concepts: np.ndarray
+    val_concepts: np.ndarray
+
+
+def make_split(n_concepts: int, n_val: int, seed: int, subject: str) -> Split:
+    """Hold out whole concepts so validation mirrors unseen-image retrieval."""
+    rng = np.random.RandomState(seed + subject_index(subject))
+    permutation = rng.permutation(n_concepts)
+    val = np.sort(permutation[:n_val])
+    train = np.sort(permutation[n_val:])
+    return Split(train_concepts=train, val_concepts=val)
+
+
+class EEGDataset(Dataset):
+    """Index a flattened EEG array without copying all training trials."""
+
+    def __init__(
+        self,
+        eeg: torch.Tensor,
+        sample_indices: np.ndarray,
+        image_indices: np.ndarray,
+        text_indices: np.ndarray,
+        image_features: torch.Tensor,
+        text_features: torch.Tensor,
+    ) -> None:
+        self.eeg = eeg
+        self.sample_indices = torch.from_numpy(sample_indices.astype(np.int64))
+        self.image_indices = torch.from_numpy(image_indices.astype(np.int64))
+        self.text_indices = torch.from_numpy(text_indices.astype(np.int64))
+        self.image_features = image_features
+        self.text_features = text_features
+
+    def __len__(self) -> int:
+        return self.sample_indices.numel()
+
+    def __getitem__(self, index: int):
+        sample = self.sample_indices[index]
+        image = self.image_indices[index]
+        text = self.text_indices[index]
+        return self.eeg[sample], self.image_features[image], self.text_features[text]
+
+
+def build_training_dataset(
+    data: np.ndarray,
+    image_features: torch.Tensor,
+    text_features: torch.Tensor,
+    concepts: np.ndarray,
+) -> EEGDataset:
+    """Flatten (concept, image, repetition) into training samples."""
+    n_images = 10
+    n_reps = 4
+    concept_grid = concepts[:, None, None]
+    image_grid = np.arange(n_images)[None, :, None]
+    rep_grid = np.arange(n_reps)[None, None, :]
+    image_indices = (concept_grid * n_images + image_grid)  # (C, 10, 1)
+    sample_indices = (image_indices * n_reps + rep_grid)  # (C, 10, 4)
+
+    sample_indices = sample_indices.reshape(-1)
+    image_indices = np.broadcast_to(image_indices, sample_indices.reshape(len(concepts), n_images, n_reps).shape).reshape(-1)
+    text_indices = np.repeat(concepts, n_images * n_reps)
+
+    eeg = torch.from_numpy(data.reshape(-1, data.shape[2], data.shape[3]))
+    return EEGDataset(eeg, sample_indices, image_indices, text_indices, image_features, text_features)
+
+
+def build_validation(
+    data: np.ndarray,
+    image_features: torch.Tensor,
+    val_concepts: np.ndarray,
+    gallery_image: int,
+    query_images: list[int],
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Average repetitions per query and use one image per concept as gallery."""
+    queries = np.asarray(query_images, dtype=np.int64)
+    selected = data[val_concepts[:, None] * 10 + queries[None, :]]  # (C, Q, R, Ch, T)
+    eeg = selected.mean(axis=2)  # (C, Q, Ch, T)
+    labels = np.repeat(np.arange(len(val_concepts)), len(queries))
+    eeg = torch.from_numpy(eeg.reshape(-1, eeg.shape[-2], eeg.shape[-1]).copy())
+    gallery = image_features[val_concepts * 10 + gallery_image]
+    return eeg, gallery, torch.from_numpy(labels.astype(np.int64))
+
+
+def build_test(
+    data: np.ndarray,
+    image_features: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Average the 80 test repetitions, matching the reference protocol."""
+    eeg = data.mean(axis=1)  # (200, Ch, T)
+    labels = np.arange(len(data), dtype=np.int64)
+    return (
+        torch.from_numpy(eeg.copy()),
+        image_features,
+        torch.from_numpy(labels),
+    )
+
+
+def data_paths(data_root: Path, subject: str) -> tuple[Path, Path, Path, Path]:
+    eeg_dir = data_root / "Preprocessed_data_250Hz" / subject
+    return (
+        eeg_dir / "preprocessed_eeg_training.npy",
+        eeg_dir / "preprocessed_eeg_test.npy",
+        data_root / "ViT-H-14_features_train.pt",
+        data_root / "ViT-H-14_features_test.pt",
+    )
+
+
+def resolve_data_root(config: dict) -> Path:
+    root = os.environ.get("BCI_DATA_ROOT")
+    if root:
+        return Path(root) / config["data_subdir"]
+    raise RuntimeError("BCI_DATA_ROOT is not set; point it at the directory containing things-eeg2")

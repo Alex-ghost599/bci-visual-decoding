@@ -28,6 +28,61 @@ Grading: **40 points** for reproducibility (a consistent protocol, complete runs
 | [NICE](https://github.com/eeyhsong/NICE-EEG) | Aligns EEG and image representations through contrastive learning. Its concept-template protocol ranks a representative feature for each test concept. **This is not retrieval of the exact image shown to the participant.** Do not compare scores across these protocols. |
 | [ATM / ATM-S](https://github.com/ncclab-sustech/EEG_Image_decode) | ATM-S is a retrieval baseline; the generation module is optional. The upstream README points to `develop` for validation splitting and early stopping. Record the exact commit and validation split rather than relying on a moving branch. |
 
+## ATM-S baseline reproduction
+
+The first baseline is implemented in `src/bci/`. It uses the ATM-S encoder from the reference repository at commit `49cb3a2` and the byte-identical THINGS-EEG2 ATM data mirror [`2Levi/eeg2img-THINGS_EEG2`](https://huggingface.co/datasets/2Levi/eeg2img-THINGS_EEG2). The mirror records its source revision and provides `SHA256SUMS` for every file.
+
+| Setting | Choice |
+| --- | --- |
+| EEG input | 63 channels x 250 samples, 250 Hz, approximately 0 to 0.996 s after stimulus onset. The release is already multivariate-noise-normalised. |
+| Training material | 16,540 images from 1,654 concepts, four repetitions per image. |
+| Test material | 200 unseen images, one image per concept, 80 repetitions per image. |
+| Candidate gallery | The 200 test images; retrieval is 200-way, not concept-template matching. |
+| Selection stage | Hold out 200 of the 1,654 training concepts. Train on the other 1,454 concepts. Validate with image 0 of each held-out concept as the gallery and images 1-9 as queries, averaging the four repetitions. Select the epoch by validation Top-1, then Top-5. |
+| Final stage | Retrain from scratch on all 1,654 concepts for the selected number of epochs. Evaluate the 200-way test set once, averaging 80 repetitions per image. |
+| Reporting | Top-1 and Top-5 per subject, mean +/- sample standard deviation across subjects. |
+
+This protocol avoids the reference repository's test-set epoch selection. It also uses zero-based subject indices, so `sub-10` receives its own subject embedding rather than the shared fallback. Those are deliberate differences from the upstream training script and should be stated in the report.
+
+### Data and environment
+
+```bash
+# On a workstation with access to the AFS gateway; downloads and copies one
+# file at a time, then verifies byte counts on AFS.
+export BCI_ROOT=/data/afs/<account>/bci
+export AFS_BCI_ROOT="$BCI_ROOT"
+bash scripts/fetch_data_mac.sh
+
+# On AFS/CCI, create the portable Python environment once.
+ssh <afs-gateway> "bash $BCI_ROOT/scripts/setup_env.sh"
+```
+
+The data release is about 103 GB for the 10 training arrays plus the test arrays, images, and features. `fetch_data_mac.sh` starts with `sub-01` so the pipeline can be checked before the remaining subjects finish downloading. Do not put the data in Git.
+
+### Run the baseline
+
+```bash
+export BCI_ROOT=/data/afs/<account>/bci
+export BCI_PYTHON="$BCI_ROOT/envs/atm/bin/python"
+export SUBJECTS=sub-01,sub-02,sub-03,sub-04,sub-05,sub-06,sub-07,sub-08,sub-09,sub-10
+export RUN_ID=baseline-20261205
+bash "$BCI_ROOT/repo/scripts/run_baseline.sh"
+```
+
+On a 4-GPU ACP node the script assigns subjects round-robin to the four GPUs, runs selection and final training serially per subject, and writes `summary.csv`, `summary.md`, and `summary.json` under `$BCI_ROOT/runs/$RUN_ID/`. Each subject directory contains the selected epoch, per-epoch history, test metrics, per-image ranks, and model weights.
+
+The ACP command must redirect the script's output to AFS and propagate its exit code:
+
+```bash
+L=/data/afs/<account>/bci/runs/<run-id>/acp.log
+mkdir -p "$(dirname "$L")"
+{ BCI_ROOT=/data/afs/<account>/bci \
+  BCI_PYTHON=/data/afs/<account>/bci/envs/atm/bin/python \
+  bash /data/afs/<account>/bci/repo/scripts/run_baseline.sh; rc=$?; echo EXIT=$rc; exit $rc; } > "$L" 2>&1
+```
+
+Replace every `<account>` placeholder with the actual AFS account. The course report should cite the exact data revision, upstream commit, configuration file, and run directory used for each number.
+
 ## Retrieval protocol: decisions to make before training
 
 An EEG sample has shape **channels × time samples**. The course example of `32 × 1000` represents 32 channels sampled at 250 Hz for 4 seconds; it is not a THINGS-EEG2 input specification. Preserve `subject_id` (participant), `session_id` (recording session), `trial_id` (shared by a trial and its derived windows or augmentations), and `stimulus_id` (image shown) to check splits and pairings.
@@ -62,8 +117,8 @@ For each result, report the **method and single change, split ID, Top-1, and Top
 src/              EEG loading and splitting, retrieval models, evaluation code
 scripts/          Shared entry points and helper scripts
 tests/            Automated tests; do not use real participant data as fixtures
-configs/          Shareable examples, e.g. baseline.example.yaml
-  experiments/    YAML configurations for reproducing reported runs
+configs/          Shareable examples and experiment configurations
+  experiments/    JSON/YAML configurations for reproducing reported runs
 assets/           Project icon used by this README
 _local/           Local workspace; ignored by Git
   chats/          Chat exports and excerpts

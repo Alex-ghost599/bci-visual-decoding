@@ -1,0 +1,84 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from bci.data import (
+    build_test,
+    build_training_dataset,
+    build_validation,
+    load_eeg,
+    load_features,
+    make_split,
+)
+
+
+class DataTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        train = np.zeros((20, 4, 63, 250), dtype=np.float32)
+        test = np.zeros((4, 80, 63, 250), dtype=np.float32)
+        for concept in range(2):
+            for image in range(10):
+                train[concept * 10 + image] = concept + image / 10.0
+        np.save(
+            self.root / "train.npy",
+            {"preprocessed_eeg_data": train, "times": np.arange(250), "ch_names": [str(i) for i in range(63)]},
+            allow_pickle=True,
+        )
+        np.save(
+            self.root / "test.npy",
+            {"preprocessed_eeg_data": test, "times": np.arange(250), "ch_names": [str(i) for i in range(63)]},
+            allow_pickle=True,
+        )
+        torch.save(
+            {
+                "img_features": torch.arange(20, dtype=torch.float32).reshape(20, 1).repeat(1, 1024),
+                "text_features": torch.arange(2, dtype=torch.float32).reshape(2, 1).repeat(1, 1024),
+            },
+            self.root / "train_features.pt",
+        )
+        torch.save(
+            {"img_features": torch.ones(4, 1024), "text_features": torch.ones(4, 1024)},
+            self.root / "test_features.pt",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_shapes_and_split(self):
+        train, _, channels = load_eeg(self.root / "train.npy")
+        test, _, _ = load_eeg(self.root / "test.npy")
+        self.assertEqual(train.shape, (20, 4, 63, 250))
+        self.assertEqual(test.shape, (4, 80, 63, 250))
+        self.assertEqual(len(channels), 63)
+
+        image_features, text_features = load_features(self.root / "train_features.pt")
+        split = make_split(2, 1, seed=7, subject="sub-01")
+        self.assertEqual(len(split.train_concepts) + len(split.val_concepts), 2)
+
+        dataset = build_training_dataset(train, image_features, text_features, np.array([0, 1]))
+        self.assertEqual(len(dataset), 80)
+        eeg, image, text = dataset[0]
+        self.assertEqual(tuple(eeg.shape), (63, 250))
+        self.assertEqual(tuple(image.shape), (1024,))
+        self.assertEqual(tuple(text.shape), (1024,))
+
+        val_eeg, val_gallery, val_labels = build_validation(
+            train, image_features, np.array([0]), gallery_image=0, query_images=[1, 2]
+        )
+        self.assertEqual(tuple(val_eeg.shape), (2, 63, 250))
+        self.assertEqual(tuple(val_gallery.shape), (1, 1024))
+        self.assertEqual(val_labels.tolist(), [0, 0])
+
+        test_eeg, test_gallery, test_labels = build_test(test, image_features[:4])
+        self.assertEqual(tuple(test_eeg.shape), (4, 63, 250))
+        self.assertEqual(tuple(test_gallery.shape), (4, 1024))
+        self.assertEqual(test_labels.tolist(), [0, 1, 2, 3])
+
+
+if __name__ == "__main__":
+    unittest.main()
