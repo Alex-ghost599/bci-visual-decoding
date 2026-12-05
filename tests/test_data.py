@@ -71,11 +71,11 @@ class DataTest(unittest.TestCase):
         self.assertTrue(torch.equal(dataset[40][0], torch.from_numpy(train[10, 0])))
 
         val_eeg, val_gallery, val_labels = build_validation(
-            train, image_features, np.array([0]), gallery_image=0, query_images=[1, 2]
+            train, image_features, np.array([0]), gallery_image=0, query_images=[0]
         )
-        self.assertEqual(tuple(val_eeg.shape), (2, 63, 250))
+        self.assertEqual(tuple(val_eeg.shape), (1, 63, 250))
         self.assertEqual(tuple(val_gallery.shape), (1, 1024))
-        self.assertEqual(val_labels.tolist(), [0, 0])
+        self.assertEqual(val_labels.tolist(), [0])
 
         test_eeg, test_gallery, test_labels = build_test(test, image_features[:4])
         self.assertEqual(tuple(test_eeg.shape), (4, 63, 250))

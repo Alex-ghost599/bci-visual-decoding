@@ -38,7 +38,7 @@ The first baseline is implemented in `src/bci/`. It uses the ATM-S encoder from 
 | Training material | 16,540 images from 1,654 concepts, four repetitions per image. |
 | Test material | 200 unseen images, one image per concept, 80 repetitions per image. |
 | Candidate gallery | The 200 test images; retrieval is 200-way, not concept-template matching. |
-| Selection stage | Hold out 200 of the 1,654 training concepts. Train on the other 1,454 concepts. Validate with image 0 of each held-out concept as the gallery and images 1-9 as queries, averaging the four repetitions. Select the epoch by validation Top-1, then Top-5. |
+| Selection stage | Hold out 200 of the 1,654 training concepts. Train on the other 1,454 concepts. Validate with image 0 of each held-out concept as both the gallery item and the query, averaging the four repetitions. This mirrors the test protocol exactly except for the repetition count. Select the epoch by validation Top-1, then Top-5. |
 | Final stage | Retrain from scratch on all 1,654 concepts for the selected number of epochs. Evaluate the 200-way test set once, averaging 80 repetitions per image. |
 | Reporting | Top-1 and Top-5 per subject, mean +/- sample standard deviation across subjects. |
 
