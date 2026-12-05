@@ -44,6 +44,12 @@ export BCI_DATA_ROOT="$DATA_ROOT"
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-4}
 export PYTHONUNBUFFERED=1
 export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+if [ "${ALLOW_CPU:-0}" != "1" ]; then
+  if ! "$PYTHON" -c 'import torch; assert torch.cuda.is_available()' >/dev/null 2>&1; then
+    echo "FATAL: CUDA is not available; set ALLOW_CPU=1 only for a CPU smoke test" >&2
+    exit 12
+  fi
+fi
 
 {
   echo "run_id=$RUN_ID"
