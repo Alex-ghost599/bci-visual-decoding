@@ -19,6 +19,10 @@
 set -u
 
 BCI_ROOT=${BCI_ROOT:?Set BCI_ROOT to the project directory on AFS}
+if ! df -h "$BCI_ROOT" 2>/dev/null | grep -q quarkfs; then
+  echo "FATAL: $BCI_ROOT is not on the AFS volume (expected quarkfs_client)" >&2
+  exit 11
+fi
 REPO_DIR=${REPO_DIR:-$BCI_ROOT/repo}
 DATA_ROOT=${DATA_ROOT:-$BCI_ROOT/data}
 RUNS_DIR=${RUNS_DIR:-$BCI_ROOT/runs}
