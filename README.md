@@ -57,7 +57,12 @@ bash scripts/fetch_data_mac.sh
 ssh <afs-gateway> "bash $BCI_ROOT/repo/scripts/setup_env.sh"
 ```
 
-The data release is about 103 GB for the 10 training arrays plus the test arrays, images, and features. `fetch_data_mac.sh` starts with `sub-01` so the pipeline can be checked before the remaining subjects finish downloading. Do not put the data in Git.
+The data release is about 103 GB for the 10 training arrays plus the test arrays, images, and features. Verify it against the release manifest before training:
+
+```bash
+BCI_ROOT=/data/afs/<account>/bci bash "$BCI_ROOT/repo/scripts/verify_data.sh"
+```
+ `fetch_data_mac.sh` starts with `sub-01` so the pipeline can be checked before the remaining subjects finish downloading. Do not put the data in Git.
 
 ### Run the baseline
 
