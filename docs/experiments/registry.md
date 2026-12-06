@@ -14,8 +14,8 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E1 | rejected | Does aggregation in embedding or logit space beat waveform averaging? | Inference aggregation only; frozen models | `exp-aggregation-20261206T1340Z` | Exploratory test gain (+3.35 Top-1 at r=80) not promoted |
 | E1v | done | Does embedding aggregation beat waveform on held-out validation concepts? | Frozen selection checkpoints + 200 held-out concepts | `exp-aggregation-validation-20261206T1355Z` | Mixed: Top-1 20.55% vs 21.80%, Top-5 47.50% vs 46.45%; E1 remains rejected |
 | E2 | negative | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-res-20261206T1905Z` | Test 29.55% / 62.00% but validation 20.80% / 42.85% vs baseline 21.80% / 46.40%; not promoted |
-| E3 | planned | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-*` | Predefined posterior24/visual17/occipital8; code and sweep ready; run when quota frees |
-| E4 | planned | Does a shorter predefined time window help? | Time-window masking only | `exp-time-*` | Predefined early/mid/late windows; masking ablation; code and sweep ready |
+| E3 | negative | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-posterior24-20261206`, `visual17`, `occipital8` | All below baseline: 24.75 / 24.50 / 20.00 Top-1; rejected |
+| E4 | negative | Does a shorter predefined time window help? | Time-window masking only | `exp-time-early/mid/late-20261206` | All below baseline; early 23.00, mid 22.40, late 2.20 Top-1; rejected |
 | E5 | promoted | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-cpu-20261206T1830Z` | **Selected contribution**: validation-selected `csls_logit_5`; test 36.35% / 68.95% vs 25.15% / 56.45%; all 10 subjects improve; shuffle near chance |
 
 ## Promotion rule
