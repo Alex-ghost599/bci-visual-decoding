@@ -15,6 +15,7 @@
     "alpha": 0.99,
     "grad_clip": 1.0,
     "log_every": 200,
+    "repetition_mode": "individual",
     "max_batches": null
   },
   "model": {

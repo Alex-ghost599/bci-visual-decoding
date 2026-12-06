@@ -84,6 +84,18 @@ class DataTest(unittest.TestCase):
         self.assertEqual(tuple(test_gallery.shape), (4, 1024))
         self.assertEqual(test_labels.tolist(), [0, 1, 2, 3])
 
+        averaged = build_training_dataset(
+            train,
+            image_features,
+            text_features,
+            np.array([0, 1]),
+            repetition_mode="average_random",
+            seed=3,
+        )
+        avg_eeg, _, _ = averaged[0]
+        self.assertEqual(tuple(avg_eeg.shape), (63, 250))
+        self.assertTrue(torch.isfinite(avg_eeg).all())
+
 
 if __name__ == "__main__":
     unittest.main()

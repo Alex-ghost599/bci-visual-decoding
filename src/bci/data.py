@@ -81,22 +81,36 @@ class EEGDataset(Dataset):
         text_indices: np.ndarray,
         image_features: torch.Tensor,
         text_features: torch.Tensor,
+        repetition_mode: str = "individual",
+        seed: int = 0,
     ) -> None:
+        if repetition_mode not in {"individual", "average_random"}:
+            raise ValueError(f"Unknown repetition_mode: {repetition_mode}")
         self.eeg = eeg
         self.sample_indices = torch.from_numpy(sample_indices.astype(np.int64))
         self.image_indices = torch.from_numpy(image_indices.astype(np.int64))
         self.text_indices = torch.from_numpy(text_indices.astype(np.int64))
         self.image_features = image_features
         self.text_features = text_features
+        self.repetition_mode = repetition_mode
+        self.rng = np.random.RandomState(seed)
 
     def __len__(self) -> int:
         return self.sample_indices.numel()
 
     def __getitem__(self, index: int):
-        sample = self.sample_indices[index]
-        image = self.image_indices[index]
+        image = int(self.image_indices[index])
         text = self.text_indices[index]
-        return self.eeg[sample], self.image_features[image], self.text_features[text]
+        if self.repetition_mode == "individual":
+            eeg = self.eeg[self.sample_indices[index]]
+        else:
+            # Match test-time averaging: each draw uses a random non-empty
+            # subset of the four repetitions and averages it at waveform level.
+            start = image * 4
+            count = int(self.rng.randint(1, 5))
+            reps = self.rng.choice(4, size=count, replace=False)
+            eeg = self.eeg[start : start + 4][torch.from_numpy(reps)].mean(dim=0)
+        return eeg, self.image_features[image], self.text_features[text]
 
 
 def build_training_dataset(
@@ -104,6 +118,8 @@ def build_training_dataset(
     image_features: torch.Tensor,
     text_features: torch.Tensor,
     concepts: np.ndarray,
+    repetition_mode: str = "individual",
+    seed: int = 0,
 ) -> EEGDataset:
     """Flatten (concept, image, repetition) into training samples."""
     n_images = 10
@@ -119,7 +135,16 @@ def build_training_dataset(
     text_indices = np.repeat(concepts, n_images * n_reps)
 
     eeg = torch.from_numpy(data.reshape(-1, data.shape[2], data.shape[3]))
-    return EEGDataset(eeg, sample_indices, image_indices, text_indices, image_features, text_features)
+    return EEGDataset(
+        eeg,
+        sample_indices,
+        image_indices,
+        text_indices,
+        image_features,
+        text_features,
+        repetition_mode=repetition_mode,
+        seed=seed,
+    )
 
 
 def build_validation(

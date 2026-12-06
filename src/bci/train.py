@@ -201,7 +201,14 @@ def run_selection(
         seed=int(config["protocol"]["seed"]),
         subject=subject,
     )
-    train_dataset = build_training_dataset(data, image_features, text_features, split.train_concepts)
+    train_dataset = build_training_dataset(
+        data,
+        image_features,
+        text_features,
+        split.train_concepts,
+        repetition_mode=config["train"].get("repetition_mode", "individual"),
+        seed=seed,
+    )
     val_eeg, val_gallery, val_labels = build_validation(
         data,
         image_features,
@@ -312,7 +319,14 @@ def run_final(
     data, _, _ = load_eeg(train_path)
     image_features, text_features = load_features(train_features_path)
     all_concepts = np.arange(data.shape[0] // 10)
-    train_dataset = build_training_dataset(data, image_features, text_features, all_concepts)
+    train_dataset = build_training_dataset(
+        data,
+        image_features,
+        text_features,
+        all_concepts,
+        repetition_mode=config["train"].get("repetition_mode", "individual"),
+        seed=seed,
+    )
     print(f"[{subject}] final train={len(train_dataset)} epochs={epochs}", flush=True)
 
     loader = make_loader(train_dataset, int(config["train"]["batch_size"]))
