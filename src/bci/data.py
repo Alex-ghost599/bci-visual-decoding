@@ -18,6 +18,19 @@ import torch
 from torch.utils.data import Dataset
 
 
+def select_channels(
+    data: np.ndarray, ch_names: list[str], channels: list[str] | None
+) -> tuple[np.ndarray, list[str]]:
+    """Select a predefined channel subset and fail if a name is missing."""
+    if not channels:
+        return data, ch_names
+    missing = [name for name in channels if name not in ch_names]
+    if missing:
+        raise ValueError(f"Channels missing from the recording: {missing}")
+    indices = [ch_names.index(name) for name in channels]
+    return data[:, :, indices, :], [ch_names[index] for index in indices]
+
+
 def subject_index(subject: str) -> int:
     """Map sub-01 .. sub-10 to 0 .. 9 for the subject embedding."""
     digits = "".join(ch for ch in subject if ch.isdigit())

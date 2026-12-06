@@ -19,6 +19,12 @@ class ModelTest(unittest.TestCase):
         loss.backward()
         self.assertIsNotNone(model.logit_scale.grad)
 
+    def test_channel_subset(self):
+        model = ATMS(num_subjects=10, num_channels=8, seq_len=250)
+        eeg = torch.randn(2, 8, 250)
+        out = model(eeg, torch.tensor([0, 9]))
+        self.assertEqual(tuple(out.shape), (2, 1024))
+
 
 if __name__ == "__main__":
     unittest.main()

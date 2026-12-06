@@ -138,14 +138,14 @@ class Encoder(nn.Module):
 
 
 class PatchEmbedding(nn.Module):
-    def __init__(self, emb_size: int = 40) -> None:
+    def __init__(self, emb_size: int = 40, num_channels: int = 63) -> None:
         super().__init__()
         self.tsconv = nn.Sequential(
             nn.Conv2d(1, 40, (1, 25), stride=(1, 1)),
             nn.AvgPool2d((1, 51), (1, 5)),
             nn.BatchNorm2d(40),
             nn.ELU(),
-            nn.Conv2d(40, 40, (63, 1), stride=(1, 1)),
+            nn.Conv2d(40, 40, (num_channels, 1), stride=(1, 1)),
             nn.BatchNorm2d(40),
             nn.ELU(),
             nn.Dropout(0.5),
@@ -162,9 +162,9 @@ class PatchEmbedding(nn.Module):
 
 
 class EncEeg(nn.Module):
-    def __init__(self, emb_size: int = 40) -> None:
+    def __init__(self, emb_size: int = 40, num_channels: int = 63) -> None:
         super().__init__()
-        self.patch = PatchEmbedding(emb_size)
+        self.patch = PatchEmbedding(emb_size, num_channels)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.patch(x)
@@ -205,7 +205,7 @@ class ATMS(nn.Module):
         self.num_channels = num_channels
         self.embedding = DataEmbedding(d_model, seq_len, num_subjects, dropout)
         self.encoder = Encoder(d_model, n_heads, d_ff, dropout, layers)
-        self.enc_eeg = EncEeg()
+        self.enc_eeg = EncEeg(num_channels=num_channels)
         self.proj_eeg = ProjEeg()
         self.logit_scale = nn.Parameter(torch.ones([]) * math.log(1 / 0.07))
 

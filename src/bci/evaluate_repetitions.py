@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from bci.data import data_paths, load_eeg, load_features, subject_index
+from bci.data import data_paths, load_eeg, load_features, select_channels, subject_index
 from bci.metrics import retrieval_metrics
 from bci.model import ATMS
 
@@ -227,7 +227,8 @@ def main() -> int:
             bci_root / "data" / baseline_config["data_subdir"], subject
         )
         print(f"[{subject}] loading {test_path}", flush=True)
-        test_data, _, _ = load_eeg(test_path)
+        test_data, _, ch_names = load_eeg(test_path)
+        test_data, _ = select_channels(test_data, ch_names, baseline_config.get("channels"))
         if test_data.shape[1] != 80:
             raise ValueError(f"Expected 80 test repetitions for {subject}, got {test_data.shape}")
         checkpoint = torch.load(

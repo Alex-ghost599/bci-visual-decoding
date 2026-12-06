@@ -12,6 +12,7 @@ from bci.data import (
     load_eeg,
     load_features,
     make_split,
+    select_channels,
 )
 
 
@@ -83,6 +84,10 @@ class DataTest(unittest.TestCase):
         self.assertEqual(tuple(test_eeg.shape), (4, 63, 250))
         self.assertEqual(tuple(test_gallery.shape), (4, 1024))
         self.assertEqual(test_labels.tolist(), [0, 1, 2, 3])
+
+        subset, subset_names = select_channels(train, [str(i) for i in range(63)], ["0", "2", "4"])
+        self.assertEqual(subset.shape[2], 3)
+        self.assertEqual(subset_names, ["0", "2", "4"])
 
         averaged = build_training_dataset(
             train,
