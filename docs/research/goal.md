@@ -60,6 +60,16 @@ resulting protocol can be reused by the team.
 - Chasing architecture changes without a measurable hypothesis and a paired
   control.
 
+## Resource policy
+
+- Use `reserved` for the baseline and for validation runs that must finish.
+- Use `spot` for exploratory training, which is expected to be interrupted.
+- A spot job keeps the same run ID when resubmitted. Completed subjects and
+  completed selection/final stages are skipped, so a retry does not redo work.
+- Aggregate or report a spot run only after all ten subjects have final metrics.
+  Partial subject results are not comparable to the baseline.
+- Never cancel a running reserved job to make room for a speculative spot run.
+
 ## Check your work
 
 Before presenting a result:

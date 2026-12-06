@@ -389,18 +389,37 @@ def run_final(
 
 
 def run_subject(subject: str, config: dict, data_root: Path, subject_dir: Path, args: argparse.Namespace) -> None:
-    if args.stage in ("both", "select"):
-        select_dir = subject_dir / "select"
+    """Run one subject, skipping completed stages so spot jobs can resume."""
+    select_dir = subject_dir / "select"
+    final_dir = subject_dir / "final"
+    select_metrics = select_dir / "metrics.json"
+    final_metrics = final_dir / "metrics.json"
+
+    if final_metrics.exists() and args.stage in ("both", "final"):
+        print(f"[{subject}] final metrics already exist; skipping", flush=True)
+        return
+    if select_metrics.exists() and args.stage == "select":
+        print(f"[{subject}] selection metrics already exist; skipping", flush=True)
+        return
+
+    best_epoch = None
+    if args.final_epochs:
+        best_epoch = int(args.final_epochs)
+    elif select_metrics.exists():
+        with select_metrics.open(encoding="utf-8") as handle:
+            best_epoch = int(json.load(handle)["best_epoch"])
+        print(f"[{subject}] reusing selected epoch {best_epoch}", flush=True)
+
+    if args.stage in ("both", "select") and best_epoch is None:
         select_dir.mkdir(parents=True, exist_ok=True)
         select_epochs = args.max_epochs or int(config["train"]["max_epochs"])
         best_epoch, _ = run_selection(
             subject, config, data_root, select_dir, select_epochs, args.max_batches
         )
-    else:
-        best_epoch = args.final_epochs or int(config["train"]["max_epochs"])
 
     if args.stage in ("both", "final"):
-        final_dir = subject_dir / "final"
+        if best_epoch is None:
+            best_epoch = int(config["train"]["max_epochs"])
         final_dir.mkdir(parents=True, exist_ok=True)
         final_epochs = args.final_epochs or best_epoch
         run_final(
