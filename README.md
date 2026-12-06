@@ -121,6 +121,7 @@ test repetitions and uses the same gallery, labels, checkpoints, and
 preprocessing. See [docs/experiments/repetition_curve.md](docs/experiments/repetition_curve.md).
 Phase 0 results: [docs/experiments/repetition_curve_results.md](docs/experiments/repetition_curve_results.md).
 Comparison and selected contribution: [docs/experiments/comparison.md](docs/experiments/comparison.md).
+Calibration details: [docs/experiments/calibration_results.md](docs/experiments/calibration_results.md).
 
 ## Retrieval protocol: decisions to make before training
 
