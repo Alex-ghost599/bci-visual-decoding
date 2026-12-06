@@ -6,6 +6,9 @@
 !/requirements.txt
 !/assets/
 !/assets/icon.svg
+!/docs/
+!/docs/**/
+!/docs/**/*.md
 
 # Share Python and MATLAB source, tests, and reusable run scripts.
 !/src/

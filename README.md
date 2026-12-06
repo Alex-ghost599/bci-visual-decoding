@@ -113,6 +113,13 @@ The ATM-S row in the reference paper reports 23.73 +/- 7.62 Top-1 and 52.71 +/- 
 
 Artifacts are under `/data/afs/<account>/bci/runs/baseline-atms-all-1gpu-20261206T1010Z/`: `summary.csv`, `summary.json`, per-subject `metrics.json`, per-image ranks, and model weights. The run used one GPU because the four-GPU queue was unavailable; the training script and protocol are identical.
 
+## Current follow-up experiment
+
+The next controlled experiment evaluates how test-time repetition averaging
+affects retrieval on the frozen baseline models. It changes only the number of
+test repetitions and uses the same gallery, labels, checkpoints, and
+preprocessing. See [docs/experiments/repetition_curve.md](docs/experiments/repetition_curve.md).
+
 ## Retrieval protocol: decisions to make before training
 
 An EEG sample has shape **channels × time samples**. The course example of `32 × 1000` represents 32 channels sampled at 250 Hz for 4 seconds; it is not a THINGS-EEG2 input specification. Preserve `subject_id` (participant), `session_id` (recording session), `trial_id` (shared by a trial and its derived windows or augmentations), and `stimulus_id` (image shown) to check splits and pairings.
