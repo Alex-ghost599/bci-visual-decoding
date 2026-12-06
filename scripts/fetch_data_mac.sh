@@ -104,6 +104,16 @@ fetch ViT-H-14_features_train.pt 74523815
 fetch ViT-H-14_features_test.pt 1639587
 fetch SHA256SUMS 2849
 
+# Advanced mode for parallel workers: fetch only the listed subjects.
+if [ -n "${FETCH_SUBJECTS:-}" ]; then
+  for sub in $FETCH_SUBJECTS; do
+    fetch "Preprocessed_data_250Hz/sub-$sub/preprocessed_eeg_test.npy" 2016003002
+    fetch "Preprocessed_data_250Hz/sub-$sub/preprocessed_eeg_training.npy" 8336163007
+  done
+  echo "=== done $(date -u +%FT%TZ) ==="
+  exit 0
+fi
+
 # Start with one complete subject so the pipeline can be validated.
 fetch Preprocessed_data_250Hz/sub-01/preprocessed_eeg_training.npy 8336163007
 fetch Preprocessed_data_250Hz/sub-01/preprocessed_eeg_test.npy 2016003002
