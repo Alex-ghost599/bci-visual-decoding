@@ -8,6 +8,7 @@
 # Optional:
 #   LOCAL_BCI_DATA=$HOME/bci-data
 #   SSH_HOST=htroot
+#   DOWNLOAD_IFACE=en1   bind curl to a specific interface if one route is slow
 #
 # The script keeps one file locally, verifies its exact byte count, copies it to
 # AFS, verifies the remote byte count, and only then removes the local copy.
@@ -16,6 +17,7 @@ set -u
 AFS_BCI_ROOT=${AFS_BCI_ROOT:?Set AFS_BCI_ROOT to the project directory on AFS}
 LOCAL_BCI_DATA=${LOCAL_BCI_DATA:-$HOME/bci-data}
 SSH_HOST=${SSH_HOST:-htroot}
+DOWNLOAD_IFACE=${DOWNLOAD_IFACE:-}
 REPO=2Levi/eeg2img-THINGS_EEG2
 URL_BASE="https://huggingface.co/datasets/$REPO/resolve/main"
 REMOTE_DATA="$AFS_BCI_ROOT/data/things-eeg2"
@@ -48,9 +50,13 @@ fetch() {
   else
     for attempt in $(seq 1 30); do
       echo "FETCH $rel attempt=$attempt $(date -u +%FT%TZ)"
-      curl -fL --retry 10 --retry-all-errors --retry-delay 5 \
+      curl_iface=""
+    if [ -n "$DOWNLOAD_IFACE" ]; then
+      curl_iface="--interface $DOWNLOAD_IFACE"
+    fi
+    curl -fL --retry 10 --retry-all-errors --retry-delay 5 \
         --connect-timeout 20 --speed-time 180 --speed-limit 1024 \
-        -C - -o "$local_file" "$URL_BASE/$rel?download=true" || {
+        $curl_iface -C - -o "$local_file" "$URL_BASE/$rel?download=true" || {
         echo "CURL FAILED $rel rc=$?"
         sleep 10
         continue

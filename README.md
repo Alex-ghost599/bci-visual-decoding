@@ -57,6 +57,8 @@ bash scripts/fetch_data_mac.sh
 ssh <afs-gateway> "bash $BCI_ROOT/repo/scripts/setup_env.sh"
 ```
 
+On a Mac with both Ethernet and Wi-Fi, the default route is not always the fastest one for the Hugging Face CDN. Measure both and set `DOWNLOAD_IFACE` when needed, for example `DOWNLOAD_IFACE=en1 bash scripts/fetch_data_mac.sh`.
+
 The data release is about 103 GB for the 10 training arrays plus the test arrays, images, and features. Verify it against the release manifest before training:
 
 ```bash
