@@ -10,10 +10,10 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | ID | Status | Question | Single change | Run / artifact | Decision |
 | --- | --- | --- | --- | --- | --- |
 | B0 | done | Reproduce ATM-S on THINGS-EEG2 with the course-compliant protocol | Baseline | `baseline-atms-all-1gpu-20261206T1010Z` | Reference for all comparisons: Top-1 25.15% +/- 5.99, Top-5 56.45% +/- 7.34 |
-| E0 | done | How many test repetitions are needed? | Test repetition count only; frozen models | `exp-repetition-curve-20261206T1320Z` | 20 repetitions retain 92.6% Top-1 / 94.6% Top-5 of the 80-repetition score; report the full curve, no test-based selection |
+| E0 | promoted | How many test repetitions are needed? | Test repetition count only; frozen models | `exp-repetition-curve-20261206T1320Z` | **Selected contribution**: 20 reps retain 92.6% Top-1 / 94.6% Top-5; 40 reps near saturation; per-subject range 10-80 |
 | E1 | rejected | Does aggregation in embedding or logit space beat waveform averaging? | Inference aggregation only; frozen models | `exp-aggregation-20261206T1340Z` | Exploratory test gain (+3.35 Top-1 at r=80) not promoted |
 | E1v | done | Does embedding aggregation beat waveform on held-out validation concepts? | Frozen selection checkpoints + 200 held-out concepts | `exp-aggregation-validation-20261206T1355Z` | Mixed: Top-1 20.55% vs 21.80%, Top-5 47.50% vs 46.45%; E1 remains rejected |
-| E2 | running | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-20261206T1410Z` (`pt-af82jiw3`, spot) | Same validation protocol; resumes completed subjects after preemption |
+| E2 | planned | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-20261206T1410Z` (`pt-af82jiw3`, spot) | Code/config ready; spot submission waited for capacity; resumes completed subjects |
 | E3 | planned | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-*` | Predefined posterior24/visual17/occipital8; code and sweep ready; run when quota frees |
 | E4 | planned | Does a shorter predefined time window help? | Time window only | TBD | Requires dynamic token-size support and a separate code review |
 | E5 | planned | Does pooling subjects improve low-performing subjects? | Training data pooling only | TBD | Expensive; requires leave-one-subject-out or an explicitly stated seen-subject protocol |
