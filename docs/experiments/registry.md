@@ -16,7 +16,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E2 | planned | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-20261206T1410Z` (`pt-af82jiw3`, spot) | Code/config ready; spot submission waited for capacity; resumes completed subjects |
 | E3 | planned | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-*` | Predefined posterior24/visual17/occipital8; code and sweep ready; run when quota frees |
 | E4 | planned | Does a shorter predefined time window help? | Time-window masking only | `exp-time-*` | Predefined early/mid/late windows; masking ablation; code and sweep ready |
-| E5 | planned | Does pooling subjects improve low-performing subjects? | Training data pooling only | TBD | Expensive; requires leave-one-subject-out or an explicitly stated seen-subject protocol |
+| E5 | planned | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-*` | Validation-selected CSLS/L2; code/config ready |
 
 ## Promotion rule
 
