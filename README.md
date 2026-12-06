@@ -90,11 +90,28 @@ mkdir -p "$(dirname "$L")"
 
 Replace every `<account>` placeholder with the actual AFS account. The course report should cite the exact data revision, upstream commit, configuration file, and run directory used for each number.
 
-### Pilot result
+### Baseline result
 
-A single-subject pilot (`baseline-atms-sub01-20261206T1645Z`) reached **Top-1 20.50%** and **Top-5 53.50%** on sub-01 (200-way retrieval, 80 test repetitions averaged). It used an earlier validation rule that ranked a different image of the same held-out concept, so its selected epoch is not reused. The final table uses exact-image validation and all ten subjects.
+Run `baseline-atms-all-1gpu-20261206T1010Z` (ACP job `pt-r21ekl30`) completed all ten subjects. Every EEG, image, and feature file passed `SHA256SUMS`. Each row is 200-way retrieval on the official test images, with 80 test repetitions averaged. The epoch was selected on 200 held-out training concepts using exact-image validation.
 
-For context, the ATM-S row in the reference paper reports 23.73 +/- 7.62 Top-1 and 52.71 +/- 9.71 Top-5 across subjects (Table 3). Those numbers use the authors' protocol and are not a target to match exactly.
+| Subject | Top-1 | Top-5 | Best epoch |
+| --- | ---: | ---: | ---: |
+| sub-01 | 16.50% | 50.00% | 9 |
+| sub-02 | 27.00% | 48.00% | 9 |
+| sub-03 | 24.00% | 59.00% | 15 |
+| sub-04 | 26.00% | 60.50% | 9 |
+| sub-05 | 17.00% | 45.00% | 21 |
+| sub-06 | 22.50% | 55.00% | 25 |
+| sub-07 | 26.00% | 59.00% | 15 |
+| sub-08 | 37.50% | 70.00% | 16 |
+| sub-09 | 26.00% | 57.00% | 9 |
+| sub-10 | 29.00% | 61.50% | 18 |
+
+**Mean Top-1: 25.15% +/- 5.99. Mean Top-5: 56.50% +/- 7.34** (sample standard deviation across subjects).
+
+The ATM-S row in the reference paper reports 23.73 +/- 7.62 Top-1 and 52.71 +/- 9.71 Top-5 across subjects (Table 3). The paper uses its own validation and epoch-selection protocol, so these numbers are context rather than an exact target.
+
+Artifacts are under `/data/afs/<account>/bci/runs/baseline-atms-all-1gpu-20261206T1010Z/`: `summary.csv`, `summary.json`, per-subject `metrics.json`, per-image ranks, and model weights. The run used one GPU because the four-GPU queue was unavailable; the training script and protocol are identical.
 
 ## Retrieval protocol: decisions to make before training
 
