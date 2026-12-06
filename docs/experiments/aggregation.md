@@ -1,7 +1,9 @@
 # Inference-Aggregation Experiment Plan
 
-**Status:** exploratory, E1 in the registry. This experiment does not retrain a
-model.
+**Status:** rejected after the validation check. See
+`docs/experiments/aggregation_results.md`.
+
+This experiment does not retrain a model.
 
 ## Question
 
