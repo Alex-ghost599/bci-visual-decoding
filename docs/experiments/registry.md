@@ -15,7 +15,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E1v | done | Does embedding aggregation beat waveform on held-out validation concepts? | Frozen selection checkpoints + 200 held-out concepts | `exp-aggregation-validation-20261206T1355Z` | Mixed: Top-1 20.55% vs 21.80%, Top-5 47.50% vs 46.45%; E1 remains rejected |
 | E2 | planned | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-20261206T1410Z` (`pt-af82jiw3`, spot) | Code/config ready; spot submission waited for capacity; resumes completed subjects |
 | E3 | planned | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-*` | Predefined posterior24/visual17/occipital8; code and sweep ready; run when quota frees |
-| E4 | planned | Does a shorter predefined time window help? | Time window only | TBD | Requires dynamic token-size support and a separate code review |
+| E4 | planned | Does a shorter predefined time window help? | Time-window masking only | `exp-time-*` | Predefined early/mid/late windows; masking ablation; code and sweep ready |
 | E5 | planned | Does pooling subjects improve low-performing subjects? | Training data pooling only | TBD | Expensive; requires leave-one-subject-out or an explicitly stated seen-subject protocol |
 
 ## Promotion rule

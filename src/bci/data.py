@@ -18,6 +18,26 @@ import torch
 from torch.utils.data import Dataset
 
 
+def mask_time_window(
+    data: np.ndarray, times: np.ndarray, window: list[float] | None
+) -> np.ndarray:
+    """Zero samples outside a stimulus-relative window.
+
+    This is a controlled masking ablation; the input tensor length is unchanged.
+    """
+    if not window:
+        return data
+    if len(window) != 2 or window[0] >= window[1]:
+        raise ValueError(f"Invalid time window: {window}")
+    times = np.asarray(times, dtype=np.float32)
+    mask = (times >= float(window[0])) & (times <= float(window[1]))
+    if not mask.any():
+        raise ValueError(f"Time window {window} selects no samples")
+    out = np.zeros_like(data)
+    out[..., mask] = data[..., mask]
+    return out
+
+
 def select_channels(
     data: np.ndarray, ch_names: list[str], channels: list[str] | None
 ) -> tuple[np.ndarray, list[str]]:

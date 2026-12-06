@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from bci.data import data_paths, load_eeg, load_features, select_channels, subject_index
+from bci.data import data_paths, load_eeg, load_features, mask_time_window, select_channels, subject_index
 from bci.evaluate_repetitions import build_model, embed, write_json
 from bci.metrics import retrieval_metrics
 
@@ -144,7 +144,8 @@ def main() -> int:
             bci_root / "data" / baseline_config["data_subdir"], subject
         )
         print(f"[{subject}] loading {test_path}", flush=True)
-        test_data, _, ch_names = load_eeg(test_path)
+        test_data, test_times, ch_names = load_eeg(test_path)
+        test_data = mask_time_window(test_data, test_times, baseline_config.get("time_window"))
         test_data, _ = select_channels(test_data, ch_names, baseline_config.get("channels"))
         checkpoint = torch.load(
             baseline_run / subject / "final" / "model.pt",

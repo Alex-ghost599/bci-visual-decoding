@@ -12,6 +12,7 @@ from bci.data import (
     load_eeg,
     load_features,
     make_split,
+    mask_time_window,
     select_channels,
 )
 
@@ -88,6 +89,12 @@ class DataTest(unittest.TestCase):
         subset, subset_names = select_channels(train, [str(i) for i in range(63)], ["0", "2", "4"])
         self.assertEqual(subset.shape[2], 3)
         self.assertEqual(subset_names, ["0", "2", "4"])
+
+        times = np.arange(250, dtype=np.float32) / 250.0
+        windowed = mask_time_window(np.ones((1, 1, 1, 250), dtype=np.float32), times, [0.1, 0.2])
+        self.assertTrue(np.all(windowed[..., :25] == 0))
+        self.assertTrue(np.all(windowed[..., 25:51] == 1))
+        self.assertTrue(np.all(windowed[..., 51:] == 0))
 
         averaged = build_training_dataset(
             train,

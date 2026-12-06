@@ -32,6 +32,7 @@ from bci.data import (
     data_paths,
     load_eeg,
     load_features,
+    mask_time_window,
     select_channels,
     make_split,
     resolve_data_root,
@@ -184,7 +185,8 @@ def run_selection(
 
     train_path, _, train_features_path, _ = data_paths(data_root, subject)
     print(f"[{subject}] loading training EEG from {train_path}", flush=True)
-    data, _, channels = load_eeg(train_path)
+    data, times, channels = load_eeg(train_path)
+    data = mask_time_window(data, times, config.get("time_window"))
     data, channels = select_channels(data, channels, config.get("channels"))
     if data.shape[2] != config["model"]["num_channels"]:
         raise ValueError(f"Unexpected channel count for {subject}: {data.shape}")
@@ -318,7 +320,8 @@ def run_final(
 
     train_path, test_path, train_features_path, test_features_path = data_paths(data_root, subject)
     print(f"[{subject}] loading training EEG from {train_path}", flush=True)
-    data, _, channels = load_eeg(train_path)
+    data, times, channels = load_eeg(train_path)
+    data = mask_time_window(data, times, config.get("time_window"))
     data, channels = select_channels(data, channels, config.get("channels"))
     image_features, text_features = load_features(train_features_path)
     all_concepts = np.arange(data.shape[0] // 10)
@@ -349,7 +352,8 @@ def run_final(
         print(f"[{subject}] FINAL epoch={epoch} train_loss={train_loss:.4f}", flush=True)
 
     print(f"[{subject}] loading test EEG from {test_path}", flush=True)
-    test_data, _, test_channels = load_eeg(test_path)
+    test_data, test_times, test_channels = load_eeg(test_path)
+    test_data = mask_time_window(test_data, test_times, config.get("time_window"))
     test_data, _ = select_channels(test_data, test_channels, config.get("channels"))
     test_image_features, _ = load_features(test_features_path)
     test_eeg, test_gallery, test_labels = build_test(test_data, test_image_features)
