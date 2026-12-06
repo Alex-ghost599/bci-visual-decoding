@@ -13,7 +13,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E0 | done | How many test repetitions are needed? | Test repetition count only; frozen models | `exp-repetition-curve-20261206T1320Z` | 20 repetitions retain 92.6% Top-1 / 94.6% Top-5 of the 80-repetition score; report the full curve, no test-based selection |
 | E1 | running | Does aggregation in embedding or logit space beat waveform averaging? | Inference aggregation only; frozen models | `exp-aggregation-*` | Pending |
 | E1v | running | Does embedding aggregation beat waveform on held-out validation concepts? | Frozen selection checkpoints + 200 held-out concepts | `exp-aggregation-validation-*` | Pending; required before E1 can be promoted |
-| E2 | running | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-*` | Same validation protocol; report the full r curve |
+| E2 | planned | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-*` | Code/config ready; first ACP create returned `MEMBER_QUOTA_EXCEEDED`; retry after E1v/control release GPUs |
 | E3 | planned | Do predefined channel subsets preserve retrieval? | Channel subset only | TBD | Predefine anatomical sets before looking at test results |
 | E4 | planned | Does a shorter predefined time window help? | Time window only | TBD | Requires dynamic token-size support and a separate code review |
 | E5 | planned | Does pooling subjects improve low-performing subjects? | Training data pooling only | TBD | Expensive; requires leave-one-subject-out or an explicitly stated seen-subject protocol |
