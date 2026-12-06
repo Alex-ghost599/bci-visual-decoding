@@ -1,0 +1,21 @@
+{
+  "description": "Waveform vs embedding vs logit aggregation on frozen baseline models",
+  "baseline_run_id": "baseline-atms-all-1gpu-20261206T1010Z",
+  "subjects": [
+    "sub-01",
+    "sub-02",
+    "sub-03",
+    "sub-04",
+    "sub-05",
+    "sub-06",
+    "sub-07",
+    "sub-08",
+    "sub-09",
+    "sub-10"
+  ],
+  "repetitions": [1, 2, 5, 10, 20, 40, 80],
+  "draws": 5,
+  "seed": 20261206,
+  "batch_size": 200,
+  "device": "auto"
+}
