@@ -73,6 +73,10 @@ def load_eeg(path: Path) -> tuple[np.ndarray, np.ndarray, list[str]]:
     channels = [str(ch) for ch in record.get("ch_names", [])]
     if data.ndim != 4:
         raise ValueError(f"Expected 4-D EEG data in {path}, got {data.shape}")
+    # The release stores 300 times including pre-stimulus samples, while the
+    # preprocessed tensor stores the last 250 samples (0 to 0.996 s).
+    if times.ndim == 1 and times.size >= data.shape[-1]:
+        times = times[-data.shape[-1] :]
     return data, times, channels
 
 
