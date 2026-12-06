@@ -119,6 +119,7 @@ The next controlled experiment evaluates how test-time repetition averaging
 affects retrieval on the frozen baseline models. It changes only the number of
 test repetitions and uses the same gallery, labels, checkpoints, and
 preprocessing. See [docs/experiments/repetition_curve.md](docs/experiments/repetition_curve.md).
+Phase 0 results: [docs/experiments/repetition_curve_results.md](docs/experiments/repetition_curve_results.md).
 
 ## Retrieval protocol: decisions to make before training
 
