@@ -106,7 +106,7 @@ def train_one_epoch(
     total_batches = 0
     started = time.time()
 
-    for batch_index, (eeg, image_features, text_features) in enumerate(loader, start=1):
+    for batch_index, (eeg, image_features, text_features, image_ids) in enumerate(loader, start=1):
         eeg = eeg.to(device, non_blocking=True)
         image_features = image_features.to(device, non_blocking=True)
         text_features = text_features.to(device, non_blocking=True)
@@ -114,7 +114,13 @@ def train_one_epoch(
 
         optimizer.zero_grad(set_to_none=True)
         embeddings = model(eeg, subject_ids)
-        image_loss = loss_fn(embeddings, image_features, model.logit_scale)
+        multi_positive = bool(config["train"].get("multi_positive", False))
+        image_loss = loss_fn(
+            embeddings,
+            image_features,
+            model.logit_scale,
+            image_ids=image_ids.to(device) if multi_positive else None,
+        )
         text_loss = loss_fn(embeddings, text_features, model.logit_scale)
         loss = alpha * image_loss + (1.0 - alpha) * text_loss
         loss.backward()

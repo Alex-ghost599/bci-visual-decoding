@@ -16,6 +16,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E2 | negative | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-res-20261206T1905Z` | Test 29.55% / 62.00% but validation 20.80% / 42.85% vs baseline 21.80% / 46.40%; not promoted |
 | E3 | negative | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-posterior24-20261206`, `visual17`, `occipital8` | All below baseline: 24.75 / 24.50 / 20.00 Top-1; rejected |
 | E4 | negative | Does a shorter predefined time window help? | Time-window masking only | `exp-time-early/mid/late-20261206` | All below baseline; early 23.00, mid 22.40, late 2.20 Top-1; rejected |
+| E6 | planned | Does multi-positive image contrastive training improve retrieval? | Same-image repetitions treated as positives | `exp-multipos-*` | Fixed split; compare raw and E5-calibrated |
 | E5 | promoted | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-cpu-20261206T1830Z` | **Selected contribution**: validation-selected `csls_logit_5`; test 36.35% / 68.95% vs 25.15% / 56.45%; all 10 subjects improve; shuffle near chance |
 
 ## Promotion rule

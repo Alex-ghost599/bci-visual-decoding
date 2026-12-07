@@ -64,7 +64,7 @@ class DataTest(unittest.TestCase):
 
         dataset = build_training_dataset(train, image_features, text_features, np.array([0, 1]))
         self.assertEqual(len(dataset), 80)
-        eeg, image, text = dataset[0]
+        eeg, image, text, image_id = dataset[0]
         self.assertEqual(tuple(eeg.shape), (63, 250))
         self.assertEqual(tuple(image.shape), (1024,))
         self.assertEqual(tuple(text.shape), (1024,))
@@ -104,7 +104,7 @@ class DataTest(unittest.TestCase):
             repetition_mode="average_random",
             seed=3,
         )
-        avg_eeg, _, _ = averaged[0]
+        avg_eeg, _, _, _ = averaged[0]
         self.assertEqual(tuple(avg_eeg.shape), (63, 250))
         self.assertTrue(torch.isfinite(avg_eeg).all())
 

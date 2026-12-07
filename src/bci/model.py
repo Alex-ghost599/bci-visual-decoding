@@ -218,9 +218,23 @@ class ATMS(nn.Module):
 
 
 class ClipLoss(nn.Module):
-    """Symmetric contrastive loss for one EEG view and one target view."""
+    """Symmetric contrastive loss with optional multi-positive image pairs."""
 
-    def forward(self, eeg_features: torch.Tensor, target_features: torch.Tensor, logit_scale: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self,
+        eeg_features: torch.Tensor,
+        target_features: torch.Tensor,
+        logit_scale: torch.Tensor,
+        image_ids: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         logits = logit_scale * eeg_features @ target_features.t()
-        labels = torch.arange(logits.size(0), device=logits.device)
-        return (F.cross_entropy(logits, labels) + F.cross_entropy(logits.t(), labels)) / 2.0
+        if image_ids is None:
+            labels = torch.arange(logits.size(0), device=logits.device)
+            return (F.cross_entropy(logits, labels) + F.cross_entropy(logits.t(), labels)) / 2.0
+
+        positive = image_ids[:, None].eq(image_ids[None, :])
+        log_prob = logits - torch.logsumexp(logits, dim=1, keepdim=True)
+        loss_eeg = -(log_prob.masked_fill(~positive, float("-inf")).logsumexp(dim=1)).mean()
+        log_prob_t = logits.t() - torch.logsumexp(logits.t(), dim=1, keepdim=True)
+        loss_img = -(log_prob_t.masked_fill(~positive, float("-inf")).logsumexp(dim=1)).mean()
+        return (loss_eeg + loss_img) / 2.0

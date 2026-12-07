@@ -147,7 +147,7 @@ class EEGDataset(Dataset):
             count = int(self.rng.randint(1, 5))
             reps = self.rng.choice(4, size=count, replace=False)
             eeg = self.eeg[start : start + 4][torch.from_numpy(reps)].mean(dim=0)
-        return eeg, self.image_features[image], self.text_features[text]
+        return eeg, self.image_features[image], self.text_features[text], image
 
 
 def build_training_dataset(
