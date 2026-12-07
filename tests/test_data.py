@@ -56,6 +56,19 @@ class DataTest(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_shared_split_is_identical_across_subjects(self):
+        splits = [
+            make_split(1654, 200, seed=20261205, subject=f"sub-{i:02d}", shared=True)
+            for i in range(1, 11)
+        ]
+        for item in splits[1:]:
+            self.assertTrue(np.array_equal(item.val_concepts, splits[0].val_concepts))
+            self.assertTrue(np.array_equal(item.train_concepts, splits[0].train_concepts))
+        self.assertFalse(
+            set(splits[0].train_concepts.tolist())
+            & set(splits[0].val_concepts.tolist())
+        )
+
     def test_shapes_and_split(self):
         train, _, channels = load_eeg(self.root / "train.npy")
         test, _, _ = load_eeg(self.root / "test.npy")
