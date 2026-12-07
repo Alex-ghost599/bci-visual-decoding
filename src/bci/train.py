@@ -29,6 +29,7 @@ from torch.utils.data import DataLoader
 
 from bci.data import (
     build_test,
+    build_image_dataset,
     build_training_dataset,
     build_validation,
     build_validation_folds,
@@ -39,6 +40,7 @@ from bci.data import (
     select_channels,
     make_split,
     resolve_data_root,
+    ImageBatchSampler,
     subject_index,
 )
 from bci.metrics import retrieval_metrics
@@ -88,6 +90,7 @@ def build_model(config: dict) -> ATMS:
         d_ff=model_config["d_ff"],
         dropout=model_config["dropout"],
         layers=model_config["layers"],
+        strip_subject_token=bool(model_config.get("strip_subject_token", False)),
     )
 
 
@@ -103,6 +106,9 @@ def train_one_epoch(
     loss_fn = ClipLoss()
     alpha = float(config["train"]["alpha"])
     grad_clip = float(config["train"]["grad_clip"])
+    normalize = bool(config["train"].get("normalize_features", False))
+    exp_scale = bool(config["train"].get("logit_scale_exp", False))
+    aux_mse = float(config["train"].get("aux_mse_weight", 0.0))
     log_every = int(config["train"]["log_every"])
     max_batches = config["train"].get("max_batches")
     total_loss = 0.0
@@ -117,15 +123,21 @@ def train_one_epoch(
 
         optimizer.zero_grad(set_to_none=True)
         embeddings = model(eeg, subject_ids)
+        scale = model.logit_scale.exp().clamp(max=100.0) if exp_scale else model.logit_scale
         multi_positive = bool(config["train"].get("multi_positive", False))
         image_loss = loss_fn(
             embeddings,
             image_features,
-            model.logit_scale,
+            scale,
             image_ids=image_ids.to(device) if multi_positive else None,
+            normalize=normalize,
         )
-        text_loss = loss_fn(embeddings, text_features, model.logit_scale)
+        text_loss = loss_fn(embeddings, text_features, scale, normalize=normalize)
         loss = alpha * image_loss + (1.0 - alpha) * text_loss
+        if aux_mse > 0:
+            eeg_n = torch.nn.functional.normalize(embeddings, dim=1)
+            img_n = torch.nn.functional.normalize(image_features, dim=1)
+            loss = loss + aux_mse * torch.nn.functional.mse_loss(eeg_n, img_n)
         loss.backward()
         if grad_clip > 0:
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -176,6 +188,60 @@ def make_loader(dataset, batch_size: int) -> DataLoader:
         pin_memory=torch.cuda.is_available(),
         drop_last=True,
     )
+
+
+def make_scheduler(optimizer, config: dict, total_epochs: int):
+    if not config["train"].get("cosine_schedule", False):
+        return None
+    warmup = int(config["train"].get("warmup_epochs", 0))
+    def lr_lambda(epoch):
+        if warmup > 0 and epoch < warmup:
+            return float(epoch + 1) / float(warmup)
+        progress = (epoch - warmup) / max(1, total_epochs - warmup)
+        return 0.5 * (1.0 + math.cos(math.pi * min(1.0, max(0.0, progress))))
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+
+def build_loader(
+    data: np.ndarray,
+    image_features: torch.Tensor,
+    text_features: torch.Tensor,
+    concepts: np.ndarray,
+    config: dict,
+    seed: int,
+) -> DataLoader:
+    batch_size = int(config["train"]["batch_size"])
+    sampling = config["train"].get("batch_sampling")
+    if sampling in {"unique_image", "unique_concept"}:
+        dataset = build_image_dataset(
+            data,
+            image_features,
+            text_features,
+            concepts,
+            repetition_mode=config["train"].get("repetition_mode", "individual"),
+            seed=seed,
+            channel_dropout=float(config["train"].get("channel_dropout", 0.0)),
+            noise_std=float(config["train"].get("noise_std", 0.0)),
+        )
+        image_ids = (concepts[:, None] * 10 + np.arange(10)[None, :]).reshape(-1)
+        sampler = ImageBatchSampler(image_ids, concepts, batch_size, sampling, seed)
+        return DataLoader(
+            dataset,
+            batch_sampler=sampler,
+            num_workers=0,
+            pin_memory=torch.cuda.is_available(),
+        )
+    dataset = build_training_dataset(
+        data,
+        image_features,
+        text_features,
+        concepts,
+        repetition_mode=config["train"].get("repetition_mode", "individual"),
+        seed=seed,
+        channel_dropout=float(config["train"].get("channel_dropout", 0.0)),
+        noise_std=float(config["train"].get("noise_std", 0.0)),
+    )
+    return make_loader(dataset, batch_size)
 
 
 def run_selection(
@@ -247,13 +313,16 @@ def run_selection(
         flush=True,
     )
 
-    loader = make_loader(train_dataset, int(config["train"]["batch_size"]))
+    loader = build_loader(
+        data, image_features, text_features, split.train_concepts, config, seed
+    )
     model = build_model(config).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=float(config["train"]["lr"]),
         weight_decay=float(config["train"]["weight_decay"]),
     )
+    scheduler = make_scheduler(optimizer, config, max_epochs)
     best = {"top1": -1.0, "top5": -1.0, "epoch": 0, "train_loss": math.inf}
     history = []
     patience = 0
@@ -263,6 +332,8 @@ def run_selection(
         train_loss = train_one_epoch(
             model, loader, optimizer, device, subject_index(subject), config
         )
+        if scheduler is not None:
+            scheduler.step()
         fold_metrics = [
             evaluate(model, fold[0], fold[1], fold[2], device, subject_index(subject))
             for fold in val_folds
@@ -374,19 +445,24 @@ def run_final(
     )
     print(f"[{subject}] final train={len(train_dataset)} epochs={epochs}", flush=True)
 
-    loader = make_loader(train_dataset, int(config["train"]["batch_size"]))
+    loader = build_loader(
+        data, image_features, text_features, split.train_concepts, config, seed
+    )
     model = build_model(config).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=float(config["train"]["lr"]),
         weight_decay=float(config["train"]["weight_decay"]),
     )
+    scheduler = make_scheduler(optimizer, config, epochs)
     history = []
     started = time.time()
     for epoch in range(1, epochs + 1):
         train_loss = train_one_epoch(
             model, loader, optimizer, device, subject_index(subject), config
         )
+        if scheduler is not None:
+            scheduler.step()
         history.append({"epoch": epoch, "train_loss": train_loss})
         print(f"[{subject}] FINAL epoch={epoch} train_loss={train_loss:.4f}", flush=True)
 

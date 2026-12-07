@@ -200,9 +200,11 @@ class ATMS(nn.Module):
         d_ff: int = 256,
         dropout: float = 0.25,
         layers: int = 1,
+        strip_subject_token: bool = False,
     ) -> None:
         super().__init__()
         self.num_channels = num_channels
+        self.strip_subject_token = bool(strip_subject_token)
         self.embedding = DataEmbedding(d_model, seq_len, num_subjects, dropout)
         self.encoder = Encoder(d_model, n_heads, d_ff, dropout, layers)
         self.enc_eeg = EncEeg(num_channels=num_channels)
@@ -212,7 +214,10 @@ class ATMS(nn.Module):
     def forward(self, x: torch.Tensor, subject_ids: torch.Tensor) -> torch.Tensor:
         x = self.embedding(x, subject_ids)
         x = self.encoder(x)
-        x = x[:, : self.num_channels, :]
+        if self.strip_subject_token:
+            x = x[:, 1 : 1 + self.num_channels, :]
+        else:
+            x = x[:, : self.num_channels, :]
         x = self.enc_eeg(x)
         return self.proj_eeg(x)
 
@@ -226,7 +231,11 @@ class ClipLoss(nn.Module):
         target_features: torch.Tensor,
         logit_scale: torch.Tensor,
         image_ids: torch.Tensor | None = None,
+        normalize: bool = False,
     ) -> torch.Tensor:
+        if normalize:
+            eeg_features = F.normalize(eeg_features, dim=1)
+            target_features = F.normalize(target_features, dim=1)
         logits = logit_scale * eeg_features @ target_features.t()
         if image_ids is None:
             labels = torch.arange(logits.size(0), device=logits.device)

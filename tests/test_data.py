@@ -10,6 +10,8 @@ from bci.data import (
     build_training_dataset,
     build_validation,
     build_validation_folds,
+    build_image_dataset,
+    ImageBatchSampler,
     load_eeg,
     load_features,
     make_split,
@@ -81,6 +83,17 @@ class DataTest(unittest.TestCase):
         self.assertEqual(val_labels.tolist(), [0])
         self.assertTrue(torch.equal(val_eeg[0], torch.from_numpy(train[0].mean(axis=0))))
         self.assertTrue(torch.equal(val_gallery[0], image_features[0]))
+
+        image_dataset = build_image_dataset(
+            train, image_features, text_features, np.array([0]), seed=1
+        )
+        self.assertEqual(len(image_dataset), 10)
+        self.assertEqual(len(image_dataset[0]), 4)
+        sampler = ImageBatchSampler(
+            np.arange(10), np.array([0]), batch_size=2, mode="unique_image", seed=1
+        )
+        batches = list(sampler)
+        self.assertTrue(all(len(batch) == 2 for batch in batches))
 
         folds = build_validation_folds(train, image_features, np.array([0]), n_folds=10)
         self.assertEqual(len(folds), 10)

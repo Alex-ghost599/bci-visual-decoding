@@ -201,6 +201,110 @@ def build_training_dataset(
     )
 
 
+class ImageDataset(Dataset):
+    """One item per image; useful for unique-image/concept batch samplers."""
+
+    def __init__(
+        self,
+        eeg: torch.Tensor,
+        image_ids: np.ndarray,
+        image_features: torch.Tensor,
+        text_features: torch.Tensor,
+        repetition_mode: str = "individual",
+        seed: int = 0,
+        channel_dropout: float = 0.0,
+        noise_std: float = 0.0,
+    ) -> None:
+        self.eeg = eeg
+        self.image_ids = np.asarray(image_ids, dtype=np.int64)
+        self.image_features = image_features
+        self.text_features = text_features
+        self.repetition_mode = repetition_mode
+        self.channel_dropout = float(channel_dropout)
+        self.noise_std = float(noise_std)
+        self.rng = np.random.RandomState(seed)
+
+    def __len__(self) -> int:
+        return len(self.image_ids)
+
+    def __getitem__(self, index: int):
+        image = int(self.image_ids[index])
+        text = image // 10
+        if self.repetition_mode == "average_random":
+            count = int(self.rng.randint(1, 5))
+            reps = self.rng.choice(4, size=count, replace=False)
+            eeg = self.eeg[image * 4 : image * 4 + 4][torch.from_numpy(reps)].mean(dim=0)
+        else:
+            rep = int(self.rng.randint(0, 4))
+            eeg = self.eeg[image * 4 + rep]
+        if self.channel_dropout > 0:
+            keep = (torch.rand(eeg.size(0)) >= self.channel_dropout).to(eeg.dtype)
+            eeg = eeg * keep[:, None]
+        if self.noise_std > 0:
+            eeg = eeg + torch.randn_like(eeg) * self.noise_std
+        return eeg, self.image_features[image], self.text_features[text], image
+
+
+class ImageBatchSampler:
+    """Batch sampler with unique-image or unique-concept batches."""
+
+    def __init__(self, image_ids: np.ndarray, concepts: np.ndarray, batch_size: int, mode: str, seed: int = 0):
+        if mode not in {"unique_image", "unique_concept"}:
+            raise ValueError(f"Unknown batch sampling mode: {mode}")
+        self.image_ids = np.asarray(image_ids, dtype=np.int64)
+        self.concepts = np.asarray(concepts, dtype=np.int64)
+        self.batch_size = int(batch_size)
+        self.mode = mode
+        self.seed = int(seed)
+        self.epoch = 0
+
+    def __iter__(self):
+        rng = np.random.RandomState(self.seed + self.epoch)
+        self.epoch += 1
+        if self.mode == "unique_image":
+            order = rng.permutation(self.image_ids)
+            for start in range(0, len(order), self.batch_size):
+                batch = order[start : start + self.batch_size]
+                if len(batch) == self.batch_size:
+                    yield batch.tolist()
+        else:
+            concepts = rng.permutation(self.concepts)
+            for start in range(0, len(concepts), self.batch_size):
+                chunk = concepts[start : start + self.batch_size]
+                if len(chunk) != self.batch_size:
+                    continue
+                yield [int(c) * 10 + int(rng.randint(0, 10)) for c in chunk]
+
+    def __len__(self):
+        if self.mode == "unique_image":
+            return len(self.image_ids) // self.batch_size
+        return len(self.concepts) // self.batch_size
+
+
+def build_image_dataset(
+    data: np.ndarray,
+    image_features: torch.Tensor,
+    text_features: torch.Tensor,
+    concepts: np.ndarray,
+    repetition_mode: str = "individual",
+    seed: int = 0,
+    channel_dropout: float = 0.0,
+    noise_std: float = 0.0,
+) -> ImageDataset:
+    image_ids = (concepts[:, None] * 10 + np.arange(10)[None, :]).reshape(-1)
+    eeg = torch.from_numpy(data.reshape(-1, data.shape[2], data.shape[3]))
+    return ImageDataset(
+        eeg,
+        image_ids,
+        image_features,
+        text_features,
+        repetition_mode=repetition_mode,
+        seed=seed,
+        channel_dropout=channel_dropout,
+        noise_std=noise_std,
+    )
+
+
 def build_validation(
     data: np.ndarray,
     image_features: torch.Tensor,
