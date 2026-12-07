@@ -128,13 +128,17 @@ def write_markdown(path: Path, summary: dict) -> None:
         "| Column | Method | Top-1 | Top-5 |",
         "| --- | --- | ---: | ---: |",
     ]
-    for column, method in (
-        ("Inductive Raw", summary["selected_inductive_raw"]),
-        ("Inductive Calibrated", summary["selected_inductive"]),
-        ("Transductive Calibrated [TRANSDUCTIVE (batch test-time)]", summary["selected_transductive"]),
+    for label, key, method in (
+        ("Inductive Raw", "Inductive Raw", summary["selected_inductive_raw"]),
+        ("Inductive Calibrated", "Inductive Calibrated", summary["selected_inductive"]),
+        (
+            "Transductive Calibrated [TRANSDUCTIVE (batch test-time)]",
+            "Transductive Calibrated",
+            summary["selected_transductive"],
+        ),
     ):
-        item = summary["test"][column]
-        lines.append(f"| {column} | {method} | {item['top1_mean']:.4f} | {item['top5_mean']:.4f} |")
+        item = summary["test"][key]
+        lines.append(f"| {label} | {method} | {item['top1_mean']:.4f} | {item['top5_mean']:.4f} |")
     lines.extend(
         [
             "",
