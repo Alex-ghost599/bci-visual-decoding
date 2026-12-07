@@ -44,7 +44,7 @@ from bci.data import (
     subject_index,
 )
 from bci.metrics import retrieval_metrics
-from bci.model import ATMS, ClipLoss
+from bci.model import ATMS, ClipLoss, EEGProject
 
 
 def parse_args() -> argparse.Namespace:
@@ -79,8 +79,16 @@ def set_seed(seed: int) -> None:
     torch.backends.cudnn.deterministic = True
 
 
-def build_model(config: dict) -> ATMS:
+def build_model(config: dict):
     model_config = config["model"]
+    if model_config.get("architecture", "atms") == "eegproject":
+        return EEGProject(
+            num_channels=model_config["num_channels"],
+            seq_len=model_config["seq_len"],
+            proj_dim=1024,
+            variant=model_config.get("variant", "linear"),
+            dropout=model_config.get("dropout", 0.5),
+        )
     return ATMS(
         num_subjects=model_config["num_subjects"],
         num_channels=model_config["num_channels"],

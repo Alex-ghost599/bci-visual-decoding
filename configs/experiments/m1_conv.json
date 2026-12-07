@@ -1,0 +1,44 @@
+{
+  "data_subdir": "things-eeg2",
+  "protocol": {
+    "seed": 20261205,
+    "n_val_concepts": 200,
+    "val_gallery_image": 0,
+    "val_query_images": [
+      0
+    ],
+    "validation_folds": 10
+  },
+  "train": {
+    "batch_size": 512,
+    "max_epochs": 40,
+    "patience": 8,
+    "lr": 0.0003,
+    "weight_decay": 0.01,
+    "alpha": 0.99,
+    "grad_clip": 1.0,
+    "log_every": 200,
+    "repetition_mode": "individual",
+    "max_batches": null,
+    "batch_sampling": "unique_image",
+    "normalize_features": true,
+    "logit_scale_exp": true,
+    "aux_mse_weight": 0.1,
+    "warmup_epochs": 2,
+    "cosine_schedule": true,
+    "batch_repeats": 4
+  },
+  "model": {
+    "num_subjects": 10,
+    "num_channels": 63,
+    "seq_len": 250,
+    "d_model": 250,
+    "n_heads": 4,
+    "d_ff": 256,
+    "dropout": 0.25,
+    "layers": 1,
+    "architecture": "eegproject",
+    "variant": "conv"
+  },
+  "description": "M1 EEGProject conv with T1b recipe"
+}

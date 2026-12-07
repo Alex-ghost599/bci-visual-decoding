@@ -247,3 +247,58 @@ class ClipLoss(nn.Module):
         log_prob_t = logits.t() - torch.logsumexp(logits.t(), dim=1, keepdim=True)
         loss_img = -(log_prob_t.masked_fill(~positive, float("-inf")).logsumexp(dim=1)).mean()
         return (loss_eeg + loss_img) / 2.0
+
+class EEGProject(nn.Module):
+    """Lightweight residual projector for low-SNR EEG retrieval."""
+
+    def __init__(
+        self,
+        num_channels: int = 63,
+        seq_len: int = 250,
+        proj_dim: int = 1024,
+        variant: str = "linear",
+        dropout: float = 0.5,
+    ) -> None:
+        super().__init__()
+        if variant not in {"linear", "conv"}:
+            raise ValueError(f"Unknown EEGProject variant: {variant}")
+        self.variant = variant
+        if variant == "linear":
+            self.temporal = nn.Sequential(
+                nn.Conv1d(num_channels, 64, kernel_size=5, padding=2),
+                nn.ELU(),
+                nn.AdaptiveAvgPool1d(32),
+            )
+            feature_dim = 64 * 32
+        else:
+            self.temporal = nn.Sequential(
+                nn.Conv2d(1, 32, (1, 25), stride=(1, 1)),
+                nn.AvgPool2d((1, 51), (1, 5)),
+                nn.BatchNorm2d(32),
+                nn.ELU(),
+                nn.Conv2d(32, 32, (num_channels, 1), stride=(1, 1)),
+                nn.BatchNorm2d(32),
+                nn.ELU(),
+                nn.Dropout(dropout),
+                nn.AdaptiveAvgPool2d((1, 16)),
+            )
+            feature_dim = 32 * 16
+        self.input_proj = nn.Linear(feature_dim, proj_dim)
+        self.residual = nn.Sequential(
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(proj_dim, proj_dim),
+            nn.Dropout(dropout),
+        )
+        self.norm = nn.LayerNorm(proj_dim)
+        self.logit_scale = nn.Parameter(torch.ones([]) * math.log(1 / 0.07))
+
+    def forward(self, x: torch.Tensor, subject_ids: torch.Tensor | None = None) -> torch.Tensor:
+        if self.variant == "linear":
+            x = self.temporal(x)
+        else:
+            x = self.temporal(x.unsqueeze(1))
+        x = x.reshape(x.size(0), -1)
+        x = self.input_proj(x)
+        return self.norm(x + self.residual(x))
+

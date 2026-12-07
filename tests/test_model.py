@@ -2,7 +2,7 @@ import unittest
 
 import torch
 
-from bci.model import ATMS, ClipLoss
+from bci.model import ATMS, ClipLoss, EEGProject
 
 
 class ModelTest(unittest.TestCase):
@@ -18,6 +18,12 @@ class ModelTest(unittest.TestCase):
         self.assertTrue(torch.isfinite(loss))
         loss.backward()
         self.assertIsNotNone(model.logit_scale.grad)
+
+    def test_eegproject(self):
+        for variant in ("linear", "conv"):
+            model = EEGProject(num_channels=63, seq_len=250, variant=variant)
+            out = model(torch.randn(2, 63, 250), torch.tensor([0, 1]))
+            self.assertEqual(tuple(out.shape), (2, 1024))
 
     def test_channel_subset(self):
         model = ATMS(num_subjects=10, num_channels=8, seq_len=250)
