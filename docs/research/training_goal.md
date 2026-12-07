@@ -3,8 +3,9 @@
 ## Goal
 
 Find a training-side change that improves 200-way retrieval over the
-course-compliant baseline, **and** over the validated E5 CSLS calibration, using
-a fixed split for the search. If a candidate looks better, retrain baseline and
+course-compliant baseline **after the same E5 CSLS inference calibration**, using
+a fixed split for the search. E5 is an inference method and is orthogonal to
+training; raw E5-free numbers are descriptive, not the promotion criterion. If a candidate looks better, retrain baseline and
 candidate under a second concept split and confirm that the advantage is not a
 split artifact.
 
@@ -30,14 +31,16 @@ selection and a second split.
 - One registry entry per training scheme.
 - Each experiment has a single change, config, run ID, logs, per-subject metrics,
   validation/test separation, and pairing shuffle.
-- Every training scheme is compared raw and with E5 CSLS.
+- Every training scheme is compared raw **and with the same validation-selected
+  E5 CSLS**; the primary comparison is B0+E5 vs scheme+E5.
 - Any candidate that beats E5 is retrained and re-evaluated on the new split.
 - A final results note selects or rejects each scheme; negative results remain.
 
 ## Avoid
 
 - Test-set epoch or method selection.
-- Comparing a training scheme only against raw baseline while ignoring E5.
+- Comparing a training scheme only against raw baseline while ignoring E5, or
+  rejecting a scheme because its raw validation is lower before applying E5.
 - Claiming a gain from one split without the new-split confirmation.
 - Mixing the diagnostic fixed-40/no-clipping control into the submission.
 - Changing multiple training factors at once.
