@@ -226,7 +226,8 @@ class ATMS(nn.Module):
             adapted = x.clone()
             for subject_id in subject_ids.unique().tolist():
                 mask = subject_ids == subject_id
-                adapted[mask] = x[mask] + self.subject_proj[int(subject_id)](x[mask])
+                layer = self.subject_proj[int(subject_id)]
+                adapted[mask] = x[mask] + layer(x[mask].transpose(1, 2)).transpose(1, 2)
             x = adapted
         x = self.embedding(x, subject_ids)
         x = self.encoder(x)
