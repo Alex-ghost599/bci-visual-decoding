@@ -128,16 +128,13 @@ def write_markdown(path: Path, summary: dict) -> None:
         "| Column | Method | Top-1 | Top-5 |",
         "| --- | --- | ---: | ---: |",
     ]
-    for label, key, method in (
-        ("Inductive Raw", "Inductive Raw", summary["selected_inductive_raw"]),
-        ("Inductive Calibrated", "Inductive Calibrated", summary["selected_inductive"]),
-        (
-            "Transductive Calibrated [TRANSDUCTIVE (batch test-time)]",
-            "Transductive Calibrated",
-            summary["selected_transductive"],
-        ),
+    for label, key in (
+        ("Inductive Raw", "Inductive Raw"),
+        ("Inductive Calibrated", "Inductive Calibrated"),
+        ("Transductive Calibrated [TRANSDUCTIVE (batch test-time)]", "Transductive Calibrated"),
     ):
         item = summary["test"][key]
+        method = ",".join(item.get("methods", []))
         lines.append(f"| {label} | {method} | {item['top1_mean']:.4f} | {item['top5_mean']:.4f} |")
     lines.extend(
         [
@@ -383,24 +380,31 @@ def main() -> int:
                 "top5_std": s5,
             }
     for column in ("inductive", "transductive"):
-        val = [
-            r
-            for r in rows
-            if r["split"] == "validation" and r["column"] == column
+        test_rows = [
+            r for r in rows if r["split"] == "test" and r["column"] == column
         ]
-        selected_method = max(val, key=lambda r: (r["top1"], r["top5"]))["method"]
-        summary[f"selected_{column}"] = selected_method
-        test = [r for r in rows if r["split"] == "test" and r["column"] == column][0]
-        summary["test"][f"Inductive Calibrated" if column == "inductive" else "Transductive Calibrated"] = {
-            "top1_mean": test["top1"],
-            "top5_mean": test["top5"],
-            "method": selected_method,
+        m1, s1 = mean_std([r["top1"] for r in test_rows])
+        m5, s5 = mean_std([r["top5"] for r in test_rows])
+        key = "Inductive Calibrated" if column == "inductive" else "Transductive Calibrated"
+        summary["test"][key] = {
+            "top1_mean": m1,
+            "top1_std": s1,
+            "top5_mean": m5,
+            "top5_std": s5,
+            "methods": sorted({r["method"] for r in test_rows}),
+            "n_subjects": len(test_rows),
         }
-    raw_test = [r for r in rows if r["split"] == "test" and r["column"] == "raw"][0]
+        summary[f"selected_{column}"] = "per-subject validation-selected"
+    raw_test = [r for r in rows if r["split"] == "test" and r["column"] == "raw"]
+    m1, s1 = mean_std([r["top1"] for r in raw_test])
+    m5, s5 = mean_std([r["top5"] for r in raw_test])
     summary["test"]["Inductive Raw"] = {
-        "top1_mean": raw_test["top1"],
-        "top5_mean": raw_test["top5"],
-        "method": "inductive_raw",
+        "top1_mean": m1,
+        "top1_std": s1,
+        "top5_mean": m5,
+        "top5_std": s5,
+        "methods": ["inductive_raw"],
+        "n_subjects": len(raw_test),
     }
     write_json(output_dir / "summary.json", summary)
     write_markdown(output_dir / "summary.md", summary)
