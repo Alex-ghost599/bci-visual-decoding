@@ -25,7 +25,8 @@
     "logit_scale_exp": true,
     "aux_mse_weight": 0.0,
     "warmup_epochs": 2,
-    "cosine_schedule": true
+    "cosine_schedule": true,
+    "batch_repeats": 4
   },
   "model": {
     "num_subjects": 10,

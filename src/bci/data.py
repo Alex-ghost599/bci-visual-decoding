@@ -248,7 +248,15 @@ class ImageDataset(Dataset):
 class ImageBatchSampler:
     """Batch sampler with unique-image or unique-concept batches."""
 
-    def __init__(self, image_ids: np.ndarray, concepts: np.ndarray, batch_size: int, mode: str, seed: int = 0):
+    def __init__(
+        self,
+        image_ids: np.ndarray,
+        concepts: np.ndarray,
+        batch_size: int,
+        mode: str,
+        seed: int = 0,
+        repeats: int = 1,
+    ):
         if mode not in {"unique_image", "unique_concept"}:
             raise ValueError(f"Unknown batch sampling mode: {mode}")
         self.image_ids = np.asarray(image_ids, dtype=np.int64)
@@ -256,6 +264,7 @@ class ImageBatchSampler:
         self.batch_size = int(batch_size)
         self.mode = mode
         self.seed = int(seed)
+        self.repeats = max(1, int(repeats))
         self.epoch = 0
 
     def __iter__(self):
@@ -263,27 +272,29 @@ class ImageBatchSampler:
         self.epoch += 1
         if self.mode == "unique_image":
             # Yield dataset indices; ImageDataset maps them to image ids.
-            order = rng.permutation(len(self.image_ids))
-            for start in range(0, len(order), self.batch_size):
-                batch = order[start : start + self.batch_size]
-                if len(batch) == self.batch_size:
-                    yield batch.tolist()
+            for _ in range(self.repeats):
+                order = rng.permutation(len(self.image_ids))
+                for start in range(0, len(order), self.batch_size):
+                    batch = order[start : start + self.batch_size]
+                    if len(batch) == self.batch_size:
+                        yield batch.tolist()
         else:
-            concepts = rng.permutation(self.concepts)
-            for start in range(0, len(concepts), self.batch_size):
-                chunk = concepts[start : start + self.batch_size]
-                if len(chunk) != self.batch_size:
-                    continue
-                # ImageDataset stores selected concepts in concept-major order.
-                yield [
-                    int(np.where(self.concepts == c)[0][0]) * 10 + int(rng.randint(0, 10))
-                    for c in chunk
-                ]
+            for _ in range(self.repeats):
+                concepts = rng.permutation(self.concepts)
+                for start in range(0, len(concepts), self.batch_size):
+                    chunk = concepts[start : start + self.batch_size]
+                    if len(chunk) != self.batch_size:
+                        continue
+                    # ImageDataset stores selected concepts in concept-major order.
+                    yield [
+                        int(np.where(self.concepts == c)[0][0]) * 10 + int(rng.randint(0, 10))
+                        for c in chunk
+                    ]
 
     def __len__(self):
         if self.mode == "unique_image":
-            return len(self.image_ids) // self.batch_size
-        return len(self.concepts) // self.batch_size
+            return (len(self.image_ids) // self.batch_size) * self.repeats
+        return (len(self.concepts) // self.batch_size) * self.repeats
 
 
 def build_image_dataset(

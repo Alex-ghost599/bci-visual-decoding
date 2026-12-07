@@ -224,7 +224,14 @@ def build_loader(
             noise_std=float(config["train"].get("noise_std", 0.0)),
         )
         image_ids = (concepts[:, None] * 10 + np.arange(10)[None, :]).reshape(-1)
-        sampler = ImageBatchSampler(image_ids, concepts, batch_size, sampling, seed)
+        sampler = ImageBatchSampler(
+            image_ids,
+            concepts,
+            batch_size,
+            sampling,
+            seed,
+            repeats=int(config["train"].get("batch_repeats", 1)),
+        )
         return DataLoader(
             dataset,
             batch_sampler=sampler,
