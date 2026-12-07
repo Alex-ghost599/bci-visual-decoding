@@ -23,6 +23,7 @@ Run `baseline-atms-all-1gpu-20261206T1010Z`, 10 subjects:
 | E2 repetition-consistent training | Random 1-4 repetition average during training | 20.80% / 42.85% vs 21.80% / 46.40% | 29.55% / 62.00% vs 25.15% / 56.45% | **Not promoted**: test gain, validation lower |
 | E3 channel subsets | Predefined posterior24 / visual17 / occipital8 | Same protocol | 24.75% / 53.60%; 24.50% / 54.20%; 20.00% / 49.60% | **Rejected**: all below baseline |
 | E4 time-window masking | Predefined early / mid / late windows | Same protocol | 23.00% / 52.80%; 22.40% / 53.40%; 2.20% / 8.50% | **Rejected**: all below baseline |
+| E6 multi-positive training | Same-image repetitions treated as positives | 22.20% / 46.30% | 23.40% / 54.15%; E6+E5 34.60% / 66.05% | **Rejected**: below B0 and E5 |
 | E5 similarity calibration | Validation-selected CSLS on frozen scores | **25.20% / 51.60%** vs 21.80% / 46.40% | **36.35% / 68.95%** vs 25.15% / 56.45% | **Selected contribution** |
 
 ## Selected contribution: CSLS calibration

@@ -18,7 +18,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E4 | negative | Does a shorter predefined time window help? | Time-window masking only | `exp-time-early/mid/late-20261206` | All below baseline; early 23.00, mid 22.40, late 2.20 Top-1; rejected |
 | E8 | planned | Does Gaussian EEG noise during training improve retrieval? | Gaussian noise only | `exp-gaussian-noise-*` | Fixed split; compare raw and E5-calibrated |
 | E7 | planned | Does channel dropout during training improve retrieval? | Channel dropout only | `exp-channel-dropout-*` | Fixed split; compare raw and E5-calibrated |
-| E6 | planned | Does multi-positive image contrastive training improve retrieval? | Same-image repetitions treated as positives | `exp-multipos-*` | Fixed split; compare raw and E5-calibrated |
+| E6 | negative | Does multi-positive image contrastive training improve retrieval? | Same-image repetitions treated as positives | `exp-multipos-20261207T0730Z` | Raw 23.40% / 54.15%; E6+E5 34.60% / 66.05%, both below B0/E5; rejected |
 | E5 | promoted | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-cpu-20261206T1830Z` | **Selected contribution**: validation-selected `csls_logit_5`; test 36.35% / 68.95% vs 25.15% / 56.45%; all 10 subjects improve; shuffle near chance |
 
 ## Promotion rule
