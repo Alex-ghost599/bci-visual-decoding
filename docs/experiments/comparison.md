@@ -8,7 +8,7 @@ exact-image 200-way protocol with a leave-one-fold-out reference.
 | Configuration | Full 10? | Validation Raw | Test Inductive Raw | Test Inductive Calibrated | Test Transductive [TRANSDUCTIVE] | Verdict |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | B0 ATM-S | yes | 23.48 / 51.81 | 25.15 / 56.50 | 37.25 / 69.75 | 47.20 / 75.30 | Reference |
-| E2 repetition-consistent | yes | 17.96 / 43.09 | 29.60 / 62.00 | 34.00 / 66.50 | 44.00 / 74.90 | Superseded |
+| E2 repetition-consistent (strict rerun) | yes | 17.96 / 43.09 | 23.50 / 61.50 | 29.50 / 66.00 | 39.00 / 70.00 | Superseded |
 | **T2e2 (T1d + token fix)** | yes | 22.66 / 50.26 | 38.60 / 71.65 | 47.80 / 79.55 | 58.95 / 85.10 | Best single-subject recipe; superseded by J1 |
 | **J1 shared joint + subject adapters** | yes | **25.26 / 55.36** | **42.50 / 74.85** | **50.80 / 82.40** | **63.50 / 87.30** | **Selected (new best)** |
 | E5 CSLS on B0 | yes | — | — | — | 36.35 / 68.95 | Transductive component only |

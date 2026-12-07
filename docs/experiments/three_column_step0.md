@@ -18,7 +18,7 @@ old single-fold runs.
 | Model | Validation Raw | Validation Inductive | Test Raw | Test Inductive | Test Transductive |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | B0 | 18.27 / 45.32 | 23.48 / 51.81 | 25.15 / 56.50 | **37.25 / 69.75** | 47.20 / 75.30 |
-| E2 repetition-consistent | 17.96 / 43.09 | 19.93 / 46.08 | 29.60 / 62.00 | 34.00 / 66.50 | 44.00 / 74.90 |
+| E2 repetition-consistent (strict rerun) | 17.96 / 43.09 | 19.93 / 46.08 | 23.50 / 61.50 | 29.50 / 66.00 | 39.00 / 70.00 |
 
 ## Answers
 
