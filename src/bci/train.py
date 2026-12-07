@@ -446,7 +446,7 @@ def run_final(
     print(f"[{subject}] final train={len(train_dataset)} epochs={epochs}", flush=True)
 
     loader = build_loader(
-        data, image_features, text_features, split.train_concepts, config, seed
+        data, image_features, text_features, all_concepts, config, seed
     )
     model = build_model(config).to(device)
     optimizer = torch.optim.AdamW(
