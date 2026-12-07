@@ -99,6 +99,7 @@ def build_model(config: dict):
         dropout=model_config["dropout"],
         layers=model_config["layers"],
         strip_subject_token=bool(model_config.get("strip_subject_token", False)),
+        subject_adapter=bool(model_config.get("subject_adapter", False)),
     )
 
 
@@ -124,14 +125,21 @@ def train_one_epoch(
     total_batches = 0
     started = time.time()
 
-    for batch_index, (eeg, image_features, text_features, image_ids) in enumerate(loader, start=1):
+    for batch_index, batch in enumerate(loader, start=1):
+        if len(batch) == 5:
+            eeg, image_features, text_features, image_ids, subject_ids = batch
+            subject_ids = subject_ids.to(device)
+        else:
+            eeg, image_features, text_features, image_ids = batch
+            subject_ids = None
         eeg = eeg.to(device, non_blocking=True)
         image_features = image_features.to(device, non_blocking=True)
         text_features = text_features.to(device, non_blocking=True)
         original_image_features = image_features
         if image_projector is not None:
             image_features = image_projector(image_features)
-        subject_ids = torch.full((eeg.size(0),), subject_id, dtype=torch.long, device=device)
+        if subject_ids is None:
+            subject_ids = torch.full((eeg.size(0),), subject_id, dtype=torch.long, device=device)
 
         optimizer.zero_grad(set_to_none=True)
         embeddings = model(eeg, subject_ids)

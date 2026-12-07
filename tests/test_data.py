@@ -12,6 +12,8 @@ from bci.data import (
     build_validation_folds,
     build_image_dataset,
     ImageBatchSampler,
+    JointBatchSampler,
+    build_joint_dataset,
     load_eeg,
     load_features,
     make_split,
@@ -64,6 +66,11 @@ class DataTest(unittest.TestCase):
         image_features, text_features = load_features(self.root / "train_features.pt")
         split = make_split(2, 1, seed=7, subject="sub-01")
         self.assertEqual(len(split.train_concepts) + len(split.val_concepts), 2)
+        splits = [make_split(20, 4, seed=20261205, subject=f"sub-{i:02d}", shared=True) for i in range(1, 11)]
+        for item in splits[1:]:
+            self.assertTrue(np.array_equal(item.val_concepts, splits[0].val_concepts))
+            self.assertTrue(np.array_equal(item.train_concepts, splits[0].train_concepts))
+        self.assertFalse(set(splits[0].train_concepts.tolist()) & set(splits[0].val_concepts.tolist()))
 
         dataset = build_training_dataset(train, image_features, text_features, np.array([0, 1]))
         self.assertEqual(len(dataset), 80)
@@ -83,6 +90,22 @@ class DataTest(unittest.TestCase):
         self.assertEqual(val_labels.tolist(), [0])
         self.assertTrue(torch.equal(val_eeg[0], torch.from_numpy(train[0].mean(axis=0))))
         self.assertTrue(torch.equal(val_gallery[0], image_features[0]))
+
+        joint = build_joint_dataset(
+            [torch.from_numpy(train).half(), torch.from_numpy(train).half()],
+            image_features,
+            text_features,
+            np.array([0, 1]),
+            seed=1,
+        )
+        self.assertEqual(len(joint), 40)
+        self.assertEqual(len(joint[0]), 5)
+        self.assertEqual(joint[0][4], 0)
+        sampler = JointBatchSampler(n_images=20, batch_size=4, n_subjects=2, repeats=1, seed=1)
+        for batch in sampler:
+            positions = [index % 20 for index in batch]
+            self.assertEqual(len(positions), len(set(positions)))
+            self.assertTrue(all(0 <= index < 40 for index in batch))
 
         image_dataset = build_image_dataset(
             train, image_features, text_features, np.array([0]), seed=1

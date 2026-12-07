@@ -98,9 +98,11 @@ class Split:
     val_concepts: np.ndarray
 
 
-def make_split(n_concepts: int, n_val: int, seed: int, subject: str) -> Split:
-    """Hold out whole concepts so validation mirrors unseen-image retrieval."""
-    rng = np.random.RandomState(seed + subject_index(subject))
+def make_split(
+    n_concepts: int, n_val: int, seed: int, subject: str, shared: bool = False
+) -> Split:
+    """Hold out whole concepts; shared=True uses one global concept split."""
+    rng = np.random.RandomState(seed if shared else seed + subject_index(subject))
     permutation = rng.permutation(n_concepts)
     val = np.sort(permutation[:n_val])
     train = np.sort(permutation[n_val:])
@@ -160,7 +162,7 @@ class EEGDataset(Dataset):
             eeg = eeg * keep[:, None]
         if self.noise_std > 0:
             eeg = eeg + torch.randn_like(eeg) * self.noise_std
-        return eeg, self.image_features[image], self.text_features[text], image
+        return eeg.float(), self.image_features[image], self.text_features[text], image
 
 
 def build_training_dataset(
@@ -242,7 +244,7 @@ class ImageDataset(Dataset):
             eeg = eeg * keep[:, None]
         if self.noise_std > 0:
             eeg = eeg + torch.randn_like(eeg) * self.noise_std
-        return eeg, self.image_features[image], self.text_features[text], image
+        return eeg.float(), self.image_features[image], self.text_features[text], image
 
 
 class ImageBatchSampler:
@@ -349,6 +351,107 @@ def build_test(
         torch.from_numpy(eeg.copy()),
         image_features,
         torch.from_numpy(labels),
+    )
+
+
+class JointDataset(Dataset):
+    """Joint dataset over subjects; EEG is stored as float16 per subject."""
+
+    def __init__(
+        self,
+        data_list: list[torch.Tensor],
+        image_ids: np.ndarray,
+        image_features: torch.Tensor,
+        text_features: torch.Tensor,
+        repetition_mode: str = "individual",
+        seed: int = 0,
+        channel_dropout: float = 0.0,
+        noise_std: float = 0.0,
+    ) -> None:
+        self.data_list = data_list
+        self.image_ids = np.asarray(image_ids, dtype=np.int64)
+        self.image_features = image_features
+        self.text_features = text_features
+        self.repetition_mode = repetition_mode
+        self.channel_dropout = float(channel_dropout)
+        self.noise_std = float(noise_std)
+        self.rng = np.random.RandomState(seed)
+        self.n_subjects = len(data_list)
+        self.n_images = len(self.image_ids)
+
+    def __len__(self) -> int:
+        return self.n_subjects * self.n_images
+
+    def __getitem__(self, index: int):
+        subject = index // self.n_images
+        position = index % self.n_images
+        image = int(self.image_ids[position])
+        text = image // 10
+        if self.repetition_mode == "average_random":
+            count = int(self.rng.randint(1, 5))
+            reps = self.rng.choice(4, size=count, replace=False)
+            eeg = self.data_list[subject][image * 4 : image * 4 + 4][
+                torch.from_numpy(reps)
+            ].mean(dim=0)
+        else:
+            rep = int(self.rng.randint(0, 4))
+            eeg = self.data_list[subject][image * 4 + rep]
+        eeg = eeg.float()
+        if self.channel_dropout > 0:
+            keep = (torch.rand(eeg.size(0)) >= self.channel_dropout).to(eeg.dtype)
+            eeg = eeg * keep[:, None]
+        if self.noise_std > 0:
+            eeg = eeg + torch.randn_like(eeg) * self.noise_std
+        return eeg, self.image_features[image], self.text_features[text], image, subject
+
+
+class JointBatchSampler:
+    """One image per batch, random subject per image, repeated per epoch."""
+
+    def __init__(self, n_images: int, batch_size: int, n_subjects: int, repeats: int = 10, seed: int = 0):
+        self.n_images = int(n_images)
+        self.batch_size = int(batch_size)
+        self.n_subjects = int(n_subjects)
+        self.repeats = int(repeats)
+        self.seed = int(seed)
+        self.epoch = 0
+
+    def __iter__(self):
+        rng = np.random.RandomState(self.seed + self.epoch)
+        self.epoch += 1
+        for _ in range(self.repeats):
+            order = rng.permutation(self.n_images)
+            for start in range(0, len(order), self.batch_size):
+                chunk = order[start : start + self.batch_size]
+                if len(chunk) != self.batch_size:
+                    continue
+                subjects = rng.randint(0, self.n_subjects, size=len(chunk))
+                yield [int(s) * self.n_images + int(p) for s, p in zip(subjects, chunk)]
+
+    def __len__(self):
+        return (self.n_images // self.batch_size) * self.repeats
+
+
+def build_joint_dataset(
+    data_list: list[torch.Tensor],
+    image_features: torch.Tensor,
+    text_features: torch.Tensor,
+    concepts: np.ndarray,
+    repetition_mode: str = "individual",
+    seed: int = 0,
+    channel_dropout: float = 0.0,
+    noise_std: float = 0.0,
+) -> JointDataset:
+    image_ids = (concepts[:, None] * 10 + np.arange(10)[None, :]).reshape(-1)
+    return JointDataset(
+        data_list,
+        image_ids,
+        image_features,
+        text_features,
+        repetition_mode=repetition_mode,
+        seed=seed,
+        channel_dropout=channel_dropout,
+        noise_std=noise_std,
     )
 
 

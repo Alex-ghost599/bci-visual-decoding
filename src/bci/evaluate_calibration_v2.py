@@ -234,6 +234,7 @@ def main() -> int:
             n_val=int(baseline_config["protocol"]["n_val_concepts"]),
             seed=int(baseline_config["protocol"]["seed"]),
             subject=subject,
+            shared=bool(baseline_config["protocol"].get("shared_split", False)),
         )
         select_checkpoint = torch.load(
             baseline_run / subject / "select" / "best.pt",

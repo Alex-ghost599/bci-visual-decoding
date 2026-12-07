@@ -25,6 +25,11 @@ class ModelTest(unittest.TestCase):
             out = model(torch.randn(2, 63, 250), torch.tensor([0, 1]))
             self.assertEqual(tuple(out.shape), (2, 1024))
 
+    def test_subject_adapter(self):
+        model = ATMS(num_subjects=10, num_channels=63, seq_len=250, subject_adapter=True)
+        out = model(torch.randn(3, 63, 250), torch.tensor([0, 4, 9]))
+        self.assertEqual(tuple(out.shape), (3, 1024))
+
     def test_image_projector(self):
         projector = ImageProjector(dim=1024, hidden=256, dropout=0.1)
         out = projector(torch.randn(4, 1024))

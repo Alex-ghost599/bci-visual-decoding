@@ -201,10 +201,20 @@ class ATMS(nn.Module):
         dropout: float = 0.25,
         layers: int = 1,
         strip_subject_token: bool = False,
+        subject_adapter: bool = False,
     ) -> None:
         super().__init__()
         self.num_channels = num_channels
         self.strip_subject_token = bool(strip_subject_token)
+        self.subject_adapter = bool(subject_adapter)
+        self.subject_proj = None
+        if self.subject_adapter:
+            self.subject_proj = nn.ModuleList(
+                [nn.Linear(num_channels, num_channels) for _ in range(num_subjects)]
+            )
+            for layer in self.subject_proj:
+                nn.init.zeros_(layer.weight)
+                nn.init.zeros_(layer.bias)
         self.embedding = DataEmbedding(d_model, seq_len, num_subjects, dropout)
         self.encoder = Encoder(d_model, n_heads, d_ff, dropout, layers)
         self.enc_eeg = EncEeg(num_channels=num_channels)
@@ -212,6 +222,12 @@ class ATMS(nn.Module):
         self.logit_scale = nn.Parameter(torch.ones([]) * math.log(1 / 0.07))
 
     def forward(self, x: torch.Tensor, subject_ids: torch.Tensor) -> torch.Tensor:
+        if self.subject_proj is not None:
+            adapted = x.clone()
+            for subject_id in subject_ids.unique().tolist():
+                mask = subject_ids == subject_id
+                adapted[mask] = x[mask] + self.subject_proj[int(subject_id)](x[mask])
+            x = adapted
         x = self.embedding(x, subject_ids)
         x = self.encoder(x)
         if self.strip_subject_token:
