@@ -218,6 +218,7 @@ def run_selection(
         split.train_concepts,
         repetition_mode=config["train"].get("repetition_mode", "individual"),
         seed=seed,
+        channel_dropout=float(config["train"].get("channel_dropout", 0.0)),
     )
     val_eeg, val_gallery, val_labels = build_validation(
         data,
@@ -338,6 +339,7 @@ def run_final(
         all_concepts,
         repetition_mode=config["train"].get("repetition_mode", "individual"),
         seed=seed,
+        channel_dropout=float(config["train"].get("channel_dropout", 0.0)),
     )
     print(f"[{subject}] final train={len(train_dataset)} epochs={epochs}", flush=True)
 
