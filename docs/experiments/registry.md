@@ -27,7 +27,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | T1d | component | Add E2 repetition averaging to T1b | E2 averaging only | `t1d-r4-sub08` | Sub-08 46.50 / 77.50 |
 | T2 | promoted | Fix subject-token/channel truncation in T1d | one slice fix | `t2e2-full-20261207` | Raw 38.50 / 71.65; inductive 47.95 / 79.60; selected |
 | M1 | negative | Lightweight EEGProject encoder | architecture only | `m1-linear-sub08`, `m1-conv-sub08` | Sub-08 38.00/72.00 and 31.00/71.00; below T2 |
-| M2 | not run | Shared semantic projection | image projection head | — | No claim |
+| M2 | negative | Shared semantic projection | image projection head | `m2-ssp-sub08` | Val 25.50/55.60, Test 50.00/81.50; below T2e2 validation; rejected |
 | J1 | not run | Joint 10-subject pretraining + fine-tuning | joint training | — | No claim |
 
 ## Promotion rule

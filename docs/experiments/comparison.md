@@ -11,6 +11,7 @@ mixed.
 | **T2e2 (T1d + token fix)** | **38.60 / 71.65** | **47.95 / 79.60** | **58.95 / 85.10** | **Selected** |
 | E5 CSLS on B0 | — | — | 36.35 / 68.95 | Transductive component only |
 | E8 Gaussian + CSLS | — | — | 38.20 / 71.35 split 1; 36.45 / 69.20 split 2 | Not confirmed |
+| M2 shared semantic projection | residual image projector | sub-08 val 25.50/55.60; test 50.00/81.50 | — | Rejected: below T2e2 validation |
 | M1 EEGProject | sub-08 38.00 / 72.00 (linear); 31.00 / 71.00 (conv) | — | — | Rejected |
 | E3 channel subsets | 24.75 / 24.50 / 20.00 | 35.05 / 34.70 / 30.00 | — | Rejected |
 | E4 time windows | 23.00 / 22.40 / 2.20 | 31.90 / 30.35 / 2.20 | — | Rejected |
