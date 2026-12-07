@@ -107,7 +107,8 @@ def transductive_scores(q, g, method):
         gk = torch.topk(scores, k, dim=0).values.mean(dim=0)
         return 2.0 * scores - qk[:, None] - gk[None, :]
     if method.startswith("trans_dual_"):
-        _, tau, iters = method.split("_")
+        parts = method.split("_")
+        tau, iters = parts[-2], parts[-1]
         scores = q @ g.t() / float(tau)
         for _ in range(int(iters)):
             scores = scores - torch.logsumexp(scores, dim=1, keepdim=True)
