@@ -352,7 +352,7 @@ def run_selection(
     if image_projector is not None:
         with torch.no_grad():
             val_folds = [
-                (eeg, image_projector(gallery), labels)
+                (eeg, image_projector(gallery.to(device)).cpu(), labels)
                 for eeg, gallery, labels in val_folds
             ]
     loader = build_loader(
@@ -517,7 +517,7 @@ def run_final(
     test_image_features, _ = load_features(test_features_path)
     if image_projector is not None:
         with torch.no_grad():
-            test_image_features = image_projector(test_image_features)
+            test_image_features = image_projector(test_image_features.to(device)).cpu()
     test_eeg, test_gallery, test_labels = build_test(test_data, test_image_features)
     metrics = evaluate(
         model,

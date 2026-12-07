@@ -247,7 +247,7 @@ def main() -> int:
         train_features_subject = train_features
         if select_projector is not None:
             with torch.no_grad():
-                train_features_subject = select_projector(train_features)
+                train_features_subject = select_projector(train_features.to(device)).cpu()
         val_folds = build_validation_folds(
             train_data, train_features_subject, split.val_concepts, n_folds=10
         )
@@ -310,7 +310,7 @@ def main() -> int:
         test_features_subject = test_features
         if final_projector is not None:
             with torch.no_grad():
-                test_features_subject = final_projector(test_features)
+                test_features_subject = final_projector(test_features.to(device)).cpu()
         q_test = embed(
             test_model,
             torch.from_numpy(test_data.mean(axis=1).copy()),
@@ -325,7 +325,7 @@ def main() -> int:
         train_features_final = train_features
         if final_projector is not None:
             with torch.no_grad():
-                train_features_final = final_projector(train_features)
+                train_features_final = final_projector(train_features.to(device)).cpu()
         val_folds2 = build_validation_folds(
             train_data2, train_features_final, split.val_concepts, n_folds=10
         )
