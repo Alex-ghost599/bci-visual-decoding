@@ -124,6 +124,7 @@ Comparison and selected contribution: [docs/experiments/comparison.md](docs/expe
 Calibration details: [docs/experiments/calibration_results.md](docs/experiments/calibration_results.md).
 Channel and time-window ablations: [docs/experiments/ablation_results.md](docs/experiments/ablation_results.md).
 Multi-positive training result: [docs/experiments/multi_positive_results.md](docs/experiments/multi_positive_results.md).
+New-split confirmation and training comparison: [docs/experiments/new_split_results.md](docs/experiments/new_split_results.md).
 
 ## Retrieval protocol: decisions to make before training
 

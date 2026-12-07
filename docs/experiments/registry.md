@@ -16,10 +16,10 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E2 | negative | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-res-20261206T1905Z` | Test 29.55% / 62.00% but validation 20.80% / 42.85% vs baseline 21.80% / 46.40%; not promoted |
 | E3 | negative | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-posterior24-20261206`, `visual17`, `occipital8` | All below baseline: 24.75 / 24.50 / 20.00 Top-1; rejected |
 | E4 | negative | Does a shorter predefined time window help? | Time-window masking only | `exp-time-early/mid/late-20261206` | All below baseline; early 23.00, mid 22.40, late 2.20 Top-1; rejected |
-| E8 | candidate | Does Gaussian EEG noise during training improve retrieval? | Gaussian noise only | `exp-gaussian-noise-20261207T0810Z` | Raw 25.75% / 56.35%; E8+E5 38.20% / 71.35%; new-split confirmation required |
-| E7 | planned | Does channel dropout during training improve retrieval? | Channel dropout only | `exp-channel-dropout-*` | Fixed split; compare raw and E5-calibrated |
+| E8 | negative | Does Gaussian EEG noise during training improve retrieval? | Gaussian noise only | `exp-gaussian-noise-20261207T0810Z` | Raw 25.75% / 56.35%; E8+E5 38.20% / 71.35% on split 1, but 36.45% / 69.20% vs B0+E5 36.40% / 69.65% on split 2; not confirmed |
+| E7 | negative | Does channel dropout during training improve retrieval? | Channel dropout only | `exp-channel-dropout-20261207T0740Z` | Raw 24.80% / 55.60%; E7+E5 36.25% / 69.05%, tie with E5; not better |
 | E6 | negative | Does multi-positive image contrastive training improve retrieval? | Same-image repetitions treated as positives | `exp-multipos-20261207T0730Z` | Raw 23.40% / 54.15%; E6+E5 34.60% / 66.05%, both below B0/E5; rejected |
-| E5 | promoted | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-cpu-20261206T1830Z` | **Selected contribution**: validation-selected `csls_logit_5`; test 36.35% / 68.95% vs 25.15% / 56.45%; all 10 subjects improve; shuffle near chance |
+| E5 | promoted | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-cpu-20261206T1830Z`; new split `exp-newspllit-baseline-cal-gpu-20261207T0920Z` | **Selected contribution**: CSLS family; split 1 36.35% / 68.95%, split 2 36.40% / 69.65%; all subjects improve; shuffle near chance |
 
 ## Promotion rule
 

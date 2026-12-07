@@ -24,6 +24,8 @@ Run `baseline-atms-all-1gpu-20261206T1010Z`, 10 subjects:
 | E3 channel subsets | Predefined posterior24 / visual17 / occipital8 | Same protocol | 24.75% / 53.60%; 24.50% / 54.20%; 20.00% / 49.60% | **Rejected**: all below baseline |
 | E4 time-window masking | Predefined early / mid / late windows | Same protocol | 23.00% / 52.80%; 22.40% / 53.40%; 2.20% / 8.50% | **Rejected**: all below baseline |
 | E6 multi-positive training | Same-image repetitions treated as positives | 22.20% / 46.30% | 23.40% / 54.15%; E6+E5 34.60% / 66.05% | **Rejected**: below B0 and E5 |
+| E7 channel dropout | 10% channel dropout during training | same protocol | 24.80% / 55.60%; E7+E5 36.25% / 69.05% | **Not better**: tie with E5 |
+| E8 Gaussian noise | Gaussian noise during training | same protocol | 25.75% / 56.35%; E8+E5 38.20% / 71.35% split 1, 36.45% / 69.20% split 2 | **Not confirmed**: split-dependent |
 | E5 similarity calibration | Validation-selected CSLS on frozen scores | **25.20% / 51.60%** vs 21.80% / 46.40% | **36.35% / 68.95%** vs 25.15% / 56.45% | **Selected contribution** |
 
 ## Selected contribution: CSLS calibration
