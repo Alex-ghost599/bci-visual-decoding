@@ -121,6 +121,8 @@ test repetitions and uses the same gallery, labels, checkpoints, and
 preprocessing. See [docs/experiments/repetition_curve.md](docs/experiments/repetition_curve.md).
 Phase 0 results: [docs/experiments/repetition_curve_results.md](docs/experiments/repetition_curve_results.md).
 Comparison and selected contribution: [docs/experiments/comparison.md](docs/experiments/comparison.md).
+
+Selected result: **E2 repetition-consistent training + E5 CSLS** reached 38.35% / 71.05% on the original split and 39.85% / 71.00% on a new split, versus 36.35% / 68.95% and 36.40% / 69.65% for baseline + E5. See the comparison document.
 Calibration details: [docs/experiments/calibration_results.md](docs/experiments/calibration_results.md).
 Channel and time-window ablations: [docs/experiments/ablation_results.md](docs/experiments/ablation_results.md).
 Multi-positive training result: [docs/experiments/multi_positive_results.md](docs/experiments/multi_positive_results.md).

@@ -16,21 +16,26 @@ were unchanged.
 | new | B0 + E5 CSLS | **36.40%** | **69.65%** |
 | new | E8 Gaussian raw | 25.35% | 56.45% |
 | new | E8 Gaussian + E5 CSLS | 36.45% | 69.20% |
+| new | E2 repetition-consistent raw | 29.65% | 61.55% |
+| new | **E2 repetition-consistent + E5 CSLS** | **39.85%** | **71.00%** |
 
 ## Decision
 
 The E8 + E5 combination gained **+1.85 Top-1 / +2.40 Top-5** over E5 on the
 original split, but on the new split it gained only **+0.05 Top-1** and lost
-**-0.45 Top-5** relative to B0 + E5. The apparent advantage is therefore
-split-dependent and is **not confirmed**.
+**-0.45 Top-5** relative to B0 + E5. The apparent advantage is split-dependent
+and **not confirmed**.
 
-The robust result is the E5 CSLS family itself:
+The E2 + E5 combination is confirmed on both splits:
 
-- B0 + E5: 36.35% / 68.95% on split 1 and 36.40% / 69.65% on split 2.
-- E5 is inference-only; it does not require retraining.
-- The exact calibration choice differs by validation split
-  (`csls_logit_5` on split 1, `csls_cos_10` on split 2), so the report should
-  describe the CSLS family and state that `k` is validation-selected per split.
+- Original: **38.35% / 71.05%**, +2.00 Top-1 / +2.10 Top-5 over B0 + E5.
+- New: **39.85% / 71.00%**, +3.45 Top-1 / +1.35 Top-5 over B0-new + E5.
+- New-split E2 raw is 29.65% / 61.55%.
+- New-split pairing shuffle for E2 + E5 is 0.60% / 2.55%, near chance.
+
+The exact CSLS variant differs by validation split (`csls_cos_5` vs
+`csls_logit_5` on E2), so report the CSLS family with validation-selected `k`,
+not one fixed variant.
 
 ## Training schemes on the fixed split
 

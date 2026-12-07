@@ -13,13 +13,13 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | E0 | done | How many test repetitions are needed? | Test repetition count only; frozen models | `exp-repetition-curve-20261206T1320Z` | Supporting efficiency result: 20 reps retain 92.6% Top-1 / 94.6% Top-5; 40 reps near saturation; per-subject range 10-80 |
 | E1 | rejected | Does aggregation in embedding or logit space beat waveform averaging? | Inference aggregation only; frozen models | `exp-aggregation-20261206T1340Z` | Exploratory test gain (+3.35 Top-1 at r=80) not promoted |
 | E1v | done | Does embedding aggregation beat waveform on held-out validation concepts? | Frozen selection checkpoints + 200 held-out concepts | `exp-aggregation-validation-20261206T1355Z` | Mixed: Top-1 20.55% vs 21.80%, Top-5 47.50% vs 46.45%; E1 remains rejected |
-| E2 | pending | Does repetition-consistent training improve low-repetition retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-res-20261206T1905Z` | Raw 29.55% / 62.00%; E2+E5 calibration pending |
-| E3 | pending | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-posterior24-20261206`, `visual17`, `occipital8` | Raw all below baseline; +E5 calibration pending |
-| E4 | pending | Does a shorter predefined time window help? | Time-window masking only | `exp-time-early/mid/late-20261206` | Raw all below baseline; +E5 calibration pending |
-| E8 | negative | Does Gaussian EEG noise during training improve retrieval? | Gaussian noise only | `exp-gaussian-noise-20261207T0810Z` | Raw 25.75% / 56.35%; E8+E5 38.20% / 71.35% on split 1, but 36.45% / 69.20% vs B0+E5 36.40% / 69.65% on split 2; not confirmed |
+| E2 | promoted | Does repetition-consistent training improve retrieval? | Training repetition sampling/averaging only | `exp-repetition-consistent-res-20261206T1905Z`; new `exp-newspllit-repconsistent-20261207T1130Z` | **Selected**: E2+E5 38.35% / 71.05% original and 39.85% / 71.00% new; raw improves on both splits |
+| E3 | negative | Do predefined channel subsets preserve retrieval? | Channel subset only | `exp-channels-posterior24-20261206`, `visual17`, `occipital8` | Raw and +E5 all below E5; rejected |
+| E4 | negative | Does a shorter predefined time window help? | Time-window masking only | `exp-time-early/mid/late-20261206` | Raw and +E5 all below E5; rejected |
+| E8 | negative | Does Gaussian EEG noise during training improve retrieval? | Gaussian noise only | `exp-gaussian-noise-20261207T0810Z` | Raw 25.75% / 56.35%; E8+E5 38.20% / 71.35% split 1, 36.45% / 69.20% split 2 vs B0+E5 36.40% / 69.65%; not confirmed |
 | E7 | negative | Does channel dropout during training improve retrieval? | Channel dropout only | `exp-channel-dropout-20261207T0740Z` | Raw 24.80% / 55.60%; E7+E5 36.25% / 69.05%, tie with E5; not better |
 | E6 | negative | Does multi-positive image contrastive training improve retrieval? | Same-image repetitions treated as positives | `exp-multipos-20261207T0730Z` | Raw 23.40% / 54.15%; E6+E5 34.60% / 66.05%, both below B0/E5; rejected |
-| E5 | promoted | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-cpu-20261206T1830Z`; new split `exp-newspllit-baseline-cal-gpu-20261207T0920Z` | **Selected contribution**: CSLS family; split 1 36.35% / 68.95%, split 2 36.40% / 69.65%; all subjects improve; shuffle near chance |
+| E5 | promoted | Can similarity calibration improve retrieval? | Inference calibration only | `exp-calibration-cpu-20261206T1830Z`; new split `exp-newspllit-baseline-cal-gpu-20261207T0920Z` | **Component of selected E2+E5**: B0+E5 36.35% / 68.95% and 36.40% / 69.65%; CSLS family, validation-selected k |
 
 ## Promotion rule
 
