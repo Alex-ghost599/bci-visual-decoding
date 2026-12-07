@@ -262,7 +262,8 @@ class ImageBatchSampler:
         rng = np.random.RandomState(self.seed + self.epoch)
         self.epoch += 1
         if self.mode == "unique_image":
-            order = rng.permutation(self.image_ids)
+            # Yield dataset indices; ImageDataset maps them to image ids.
+            order = rng.permutation(len(self.image_ids))
             for start in range(0, len(order), self.batch_size):
                 batch = order[start : start + self.batch_size]
                 if len(batch) == self.batch_size:
@@ -273,7 +274,11 @@ class ImageBatchSampler:
                 chunk = concepts[start : start + self.batch_size]
                 if len(chunk) != self.batch_size:
                     continue
-                yield [int(c) * 10 + int(rng.randint(0, 10)) for c in chunk]
+                # ImageDataset stores selected concepts in concept-major order.
+                yield [
+                    int(np.where(self.concepts == c)[0][0]) * 10 + int(rng.randint(0, 10))
+                    for c in chunk
+                ]
 
     def __len__(self):
         if self.mode == "unique_image":
