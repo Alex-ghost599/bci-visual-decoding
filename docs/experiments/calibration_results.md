@@ -11,9 +11,11 @@ checkpoints, then evaluated once on the final test models.
 `csls_logit_5`: CSLS correction on the raw 200-way dot-product scores with
 `k=5`.
 
-For each query/gallery pair, the score is corrected by the mean top-5 similarity
-of the query and the mean top-5 similarity of the gallery item. This is a
-standard hubness/neighbourhood calibration; it does not change the encoder.
+**This is transductive batch calibration.** The query-side top-k mean `qk`
+subtracts a per-row constant and has no effect on the ranking of that row. All
+observed gain comes from the gallery-side `gk`, which uses the other 199 test
+queries. It is therefore labeled `TRANSDUCTIVE (batch test-time)` in the new
+three-column protocol and is not an inductive result. The encoder is unchanged.
 
 ## Validation result
 

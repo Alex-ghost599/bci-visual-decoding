@@ -41,12 +41,13 @@ not one fixed variant.
 
 | Scheme | Raw Top-1/5 | With E5 | Verdict |
 | --- | ---: | ---: | --- |
-| E2 repetition-consistent | 29.55 / 62.00 | not run | validation lower; not promoted |
-| E6 multi-positive | 23.40 / 54.15 | 34.60 / 66.05 | below B0/E5 |
-| E7 channel dropout | 24.80 / 55.60 | 36.25 / 69.05 | tie with E5, not better |
-| E8 Gaussian noise | 25.75 / 56.35 | 38.20 / 71.35 | not confirmed on new split |
+| E2 repetition-consistent | 29.55 / 62.00 | **38.35 / 71.05** | **Promoted and confirmed on both splits** |
+| E6 multi-positive | 23.40 / 54.15 | 34.60 / 66.05 | Below B0/E5 |
+| E7 channel dropout | 24.80 / 55.60 | 36.25 / 69.05 | Tie with E5, not better |
+| E8 Gaussian noise | 25.75 / 56.35 | 38.20 / 71.35 split 1; 36.45 / 69.20 split 2 | Not confirmed |
 
-No training-side scheme produced a robust improvement over E5.
+E2 + E5 is the selected training-side result. The earlier contradictory E2 row
+and "no training-side scheme" conclusion have been removed.
 
 ## Artifacts
 

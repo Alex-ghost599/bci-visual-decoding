@@ -1,9 +1,11 @@
 """Train and evaluate the ATM-S retrieval baseline for one or more subjects.
 
 Protocol:
-1. Selection stage: train on 1,454 of the 1,654 training concepts and select
-   the epoch on 200 held-out training concepts. Validation queries use images
-   1..9 of each held-out concept and the concept's image 0 as the gallery item.
+1. Selection stage: train on 1,454 of the 1,654 training concepts and select the
+   epoch on 200 held-out concepts. With `protocol.validation_folds=10`, each
+   image index 0..9 is used as a separate exact-image 200-way fold; the mean of
+   the ten folds is used for early stopping. `validation_folds=1` keeps the old
+   image-0-only behavior for compatibility.
 2. Final stage: retrain from scratch on all 1,654 training concepts for the
    selected number of epochs, then evaluate once on the 200 official test
    images. Test repetitions are averaged exactly as in the reference protocol.
@@ -29,6 +31,7 @@ from bci.data import (
     build_test,
     build_training_dataset,
     build_validation,
+    build_validation_folds,
     data_paths,
     load_eeg,
     load_features,
@@ -221,15 +224,25 @@ def run_selection(
         channel_dropout=float(config["train"].get("channel_dropout", 0.0)),
         noise_std=float(config["train"].get("noise_std", 0.0)),
     )
-    val_eeg, val_gallery, val_labels = build_validation(
-        data,
-        image_features,
-        split.val_concepts,
-        gallery_image=int(config["protocol"]["val_gallery_image"]),
-        query_images=[int(value) for value in config["protocol"]["val_query_images"]],
-    )
+    n_folds = int(config["protocol"].get("validation_folds", 1))
+    if n_folds > 1:
+        val_folds = build_validation_folds(
+            data, image_features, split.val_concepts, n_folds=n_folds
+        )
+    else:
+        val_folds = [
+            build_validation(
+                data,
+                image_features,
+                split.val_concepts,
+                gallery_image=int(config["protocol"]["val_gallery_image"]),
+                query_images=[int(value) for value in config["protocol"]["val_query_images"]],
+            )
+        ]
+    val_img0 = val_folds[0]
+    total_val = sum(fold[0].size(0) for fold in val_folds)
     print(
-        f"[{subject}] selection train={len(train_dataset)} val={len(val_eeg)} "
+        f"[{subject}] selection train={len(train_dataset)} val={total_val} folds={len(val_folds)} "
         f"train_concepts={len(split.train_concepts)} val_concepts={len(split.val_concepts)}",
         flush=True,
     )
@@ -250,18 +263,31 @@ def run_selection(
         train_loss = train_one_epoch(
             model, loader, optimizer, device, subject_index(subject), config
         )
-        val = evaluate(model, val_eeg, val_gallery, val_labels, device, subject_index(subject))
+        fold_metrics = [
+            evaluate(model, fold[0], fold[1], fold[2], device, subject_index(subject))
+            for fold in val_folds
+        ]
+        val = {
+            "top1": float(np.mean([item["top1"] for item in fold_metrics])),
+            "top5": float(np.mean([item["top5"] for item in fold_metrics])),
+            "n": int(sum(item["n"] for item in fold_metrics)),
+        }
+        val_img0_metrics = fold_metrics[0]
         record = {
             "epoch": epoch,
             "train_loss": train_loss,
             "val_top1": val["top1"],
             "val_top5": val["top5"],
             "val_n": val["n"],
+            "val_img0_top1": val_img0_metrics["top1"],
+            "val_img0_top5": val_img0_metrics["top5"],
+            "val_folds": len(fold_metrics),
         }
         history.append(record)
         print(
             f"[{subject}] SELECT epoch={epoch} train_loss={train_loss:.4f} "
-            f"val_top1={val['top1']:.4f} val_top5={val['top5']:.4f}",
+            f"val_top1={val['top1']:.4f} val_top5={val['top5']:.4f} "
+            f"val_img0_top1={val_img0_metrics['top1']:.4f}",
             flush=True,
         )
 
@@ -282,6 +308,7 @@ def run_selection(
                     "subject": subject,
                     "epoch": epoch,
                     "val": {"top1": val["top1"], "top5": val["top5"]},
+                    "val_img0": {"top1": val_img0_metrics["top1"], "top5": val_img0_metrics["top5"]},
                 },
                 output_dir / "best.pt",
             )
@@ -299,6 +326,8 @@ def run_selection(
         "seed": seed,
         "best_epoch": best["epoch"],
         "best_val": {"top1": best["top1"], "top5": best["top5"]},
+        "val_folds": n_folds,
+        "val_img0": {"top1": val_img0_metrics["top1"], "top5": val_img0_metrics["top5"]},
         "epochs_run": len(history),
         "train_seconds": elapsed,
         "history": history,

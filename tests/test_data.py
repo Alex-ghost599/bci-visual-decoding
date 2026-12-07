@@ -9,6 +9,7 @@ from bci.data import (
     build_test,
     build_training_dataset,
     build_validation,
+    build_validation_folds,
     load_eeg,
     load_features,
     make_split,
@@ -80,6 +81,15 @@ class DataTest(unittest.TestCase):
         self.assertEqual(val_labels.tolist(), [0])
         self.assertTrue(torch.equal(val_eeg[0], torch.from_numpy(train[0].mean(axis=0))))
         self.assertTrue(torch.equal(val_gallery[0], image_features[0]))
+
+        folds = build_validation_folds(train, image_features, np.array([0]), n_folds=10)
+        self.assertEqual(len(folds), 10)
+        for fold in folds:
+            self.assertEqual(tuple(fold[0].shape), (1, 63, 250))
+            self.assertEqual(tuple(fold[1].shape), (1, 1024))
+            self.assertEqual(fold[2].tolist(), [0])
+        self.assertTrue(torch.equal(folds[0][0], val_eeg))
+        self.assertTrue(torch.equal(folds[0][1], val_gallery))
 
         test_eeg, test_gallery, test_labels = build_test(test, image_features[:4])
         self.assertEqual(tuple(test_eeg.shape), (4, 63, 250))

@@ -232,6 +232,31 @@ def build_test(
     )
 
 
+def build_validation_folds(
+    data: np.ndarray,
+    image_features: torch.Tensor,
+    val_concepts: np.ndarray,
+    n_folds: int = 10,
+) -> list[tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
+    """Exact-image 200-way validation, one fold per image index."""
+    if n_folds < 1 or n_folds > 10:
+        raise ValueError(f"n_folds must be in [1, 10], got {n_folds}")
+    folds = []
+    labels = torch.arange(len(val_concepts), dtype=torch.int64)
+    for image_index in range(n_folds):
+        selected = data[val_concepts * 10 + image_index]  # (C, R, Ch, T)
+        eeg = selected.mean(axis=1)  # (C, Ch, T)
+        gallery = image_features[val_concepts * 10 + image_index]
+        folds.append(
+            (
+                torch.from_numpy(eeg.copy()),
+                gallery,
+                labels.clone(),
+            )
+        )
+    return folds
+
+
 def data_paths(data_root: Path, subject: str) -> tuple[Path, Path, Path, Path]:
     eeg_dir = data_root / "Preprocessed_data_250Hz" / subject
     return (
