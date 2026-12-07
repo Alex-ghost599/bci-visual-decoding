@@ -302,3 +302,18 @@ class EEGProject(nn.Module):
         x = self.input_proj(x)
         return self.norm(x + self.residual(x))
 
+class ImageProjector(nn.Module):
+    """Residual shared semantic projection for frozen image features."""
+
+    def __init__(self, dim: int = 1024, hidden: int = 1024, dropout: float = 0.3) -> None:
+        super().__init__()
+        self.mlp = nn.Sequential(
+            nn.Linear(dim, hidden),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden, dim),
+        )
+
+    def forward(self, features: torch.Tensor) -> torch.Tensor:
+        return F.normalize(features + self.mlp(features), dim=1)
+

@@ -31,7 +31,7 @@ from bci.data import (
 )
 from bci.evaluate_repetitions import build_model, embed, write_json
 from bci.metrics import retrieval_metrics
-from bci.model import ClipLoss  # noqa: F401  (keeps module import surface explicit)
+from bci.model import ClipLoss, ImageProjector  # noqa: F401
 
 
 def parse_args() -> argparse.Namespace:
@@ -158,6 +158,21 @@ def write_markdown(path: Path, summary: dict) -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def load_projector(checkpoint: dict, config: dict, device: torch.device):
+    state = checkpoint.get("image_projector")
+    if state is None:
+        return None
+    spec = config.get("image_projection", {})
+    projector = ImageProjector(
+        dim=1024,
+        hidden=int(spec.get("hidden", 1024)),
+        dropout=float(spec.get("dropout", 0.3)),
+    ).to(device)
+    projector.load_state_dict(state)
+    projector.eval()
+    return projector
+
+
 def main() -> int:
     args = parse_args()
     with open(args.config, encoding="utf-8") as handle:
@@ -220,18 +235,22 @@ def main() -> int:
             seed=int(baseline_config["protocol"]["seed"]),
             subject=subject,
         )
-        val_folds = build_validation_folds(
-            train_data, train_features, split.val_concepts, n_folds=10
+        select_checkpoint = torch.load(
+            baseline_run / subject / "select" / "best.pt",
+            map_location="cpu",
+            weights_only=False,
         )
         select_model = build_model(baseline_config)
-        select_model.load_state_dict(
-            torch.load(
-                baseline_run / subject / "select" / "best.pt",
-                map_location="cpu",
-                weights_only=False,
-            )["model"]
-        )
+        select_model.load_state_dict(select_checkpoint["model"])
         select_model.to(device)
+        select_projector = load_projector(select_checkpoint, baseline_config, device)
+        train_features_subject = train_features
+        if select_projector is not None:
+            with torch.no_grad():
+                train_features_subject = select_projector(train_features)
+        val_folds = build_validation_folds(
+            train_data, train_features_subject, split.val_concepts, n_folds=10
+        )
         q_val_folds = [
             embed(select_model, eeg, subject_id, device, int(config["batch_size"]))
             for eeg, _, _ in val_folds
@@ -279,15 +298,19 @@ def main() -> int:
         test_data, test_times, test_ch_names = load_eeg(test_path)
         test_data = mask_time_window(test_data, test_times, baseline_config.get("time_window"))
         test_data, _ = select_channels(test_data, test_ch_names, baseline_config.get("channels"))
-        test_model = build_model(baseline_config)
-        test_model.load_state_dict(
-            torch.load(
-                baseline_run / subject / "final" / "model.pt",
-                map_location="cpu",
-                weights_only=False,
-            )["model"]
+        final_checkpoint = torch.load(
+            baseline_run / subject / "final" / "model.pt",
+            map_location="cpu",
+            weights_only=False,
         )
+        test_model = build_model(baseline_config)
+        test_model.load_state_dict(final_checkpoint["model"])
         test_model.to(device)
+        final_projector = load_projector(final_checkpoint, baseline_config, device)
+        test_features_subject = test_features
+        if final_projector is not None:
+            with torch.no_grad():
+                test_features_subject = final_projector(test_features)
         q_test = embed(
             test_model,
             torch.from_numpy(test_data.mean(axis=1).copy()),
@@ -299,8 +322,12 @@ def main() -> int:
         train_data2, times2, ch2 = load_eeg(train_path)
         train_data2 = mask_time_window(train_data2, times2, baseline_config.get("time_window"))
         train_data2, _ = select_channels(train_data2, ch2, baseline_config.get("channels"))
+        train_features_final = train_features
+        if final_projector is not None:
+            with torch.no_grad():
+                train_features_final = final_projector(train_features)
         val_folds2 = build_validation_folds(
-            train_data2, train_features, split.val_concepts, n_folds=10
+            train_data2, train_features_final, split.val_concepts, n_folds=10
         )
         q_val_final = [
             embed(test_model, eeg, subject_id, device, int(config["batch_size"]))
@@ -318,13 +345,13 @@ def main() -> int:
             selected_method = max(val_rows, key=lambda r: (r["top1"], r["top5"]))["method"]
             selected[column] = selected_method
             if column == "inductive":
-                test_scores = inductive_scores(q_test, test_features, ref_test, selected_method, cache_test)
+                test_scores = inductive_scores(q_test, test_features_subject, ref_test, selected_method, cache_test)
                 shuffled_scores = inductive_scores(
-                    q_test[perm], test_features, ref_test, selected_method, cache_test
+                    q_test[perm], test_features_subject, ref_test, selected_method, cache_test
                 )
             else:
-                test_scores = transductive_scores(q_test, test_features, selected_method)
-                shuffled_scores = transductive_scores(q_test[perm], test_features, selected_method)
+                test_scores = transductive_scores(q_test, test_features_subject, selected_method)
+                shuffled_scores = transductive_scores(q_test[perm], test_features_subject, selected_method)
             test_metrics = metrics_from_scores(test_scores, labels)
             shuffle_metrics = metrics_from_scores(shuffled_scores, labels)
             rows.append(
@@ -351,8 +378,8 @@ def main() -> int:
                 "split": "test",
                 "column": "raw",
                 "method": "inductive_raw",
-                "top1": metrics_from_scores(inductive_scores(q_test, test_features, ref_test, "ind_raw", cache_test), labels)["top1"],
-                "top5": metrics_from_scores(inductive_scores(q_test, test_features, ref_test, "ind_raw", cache_test), labels)["top5"],
+                "top1": metrics_from_scores(inductive_scores(q_test, test_features_subject, ref_test, "ind_raw", cache_test), labels)["top1"],
+                "top5": metrics_from_scores(inductive_scores(q_test, test_features_subject, ref_test, "ind_raw", cache_test), labels)["top5"],
             }
         )
         print(f"[{subject}] done in {time.time() - subject_start:.1f}s", flush=True)

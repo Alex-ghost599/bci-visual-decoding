@@ -44,7 +44,7 @@ from bci.data import (
     subject_index,
 )
 from bci.metrics import retrieval_metrics
-from bci.model import ATMS, ClipLoss, EEGProject
+from bci.model import ATMS, ClipLoss, EEGProject, ImageProjector
 
 
 def parse_args() -> argparse.Namespace:
@@ -109,6 +109,7 @@ def train_one_epoch(
     device: torch.device,
     subject_id: int,
     config: dict,
+    image_projector=None,
 ) -> float:
     model.train()
     loss_fn = ClipLoss()
@@ -127,6 +128,9 @@ def train_one_epoch(
         eeg = eeg.to(device, non_blocking=True)
         image_features = image_features.to(device, non_blocking=True)
         text_features = text_features.to(device, non_blocking=True)
+        original_image_features = image_features
+        if image_projector is not None:
+            image_features = image_projector(image_features)
         subject_ids = torch.full((eeg.size(0),), subject_id, dtype=torch.long, device=device)
 
         optimizer.zero_grad(set_to_none=True)
@@ -146,6 +150,11 @@ def train_one_epoch(
             eeg_n = torch.nn.functional.normalize(embeddings, dim=1)
             img_n = torch.nn.functional.normalize(image_features, dim=1)
             loss = loss + aux_mse * torch.nn.functional.mse_loss(eeg_n, img_n)
+        preserve = float(config.get("image_projection", {}).get("preserve_weight", 0.0))
+        if image_projector is not None and preserve > 0:
+            loss = loss + preserve * torch.nn.functional.mse_loss(
+                image_features, original_image_features
+            )
         loss.backward()
         if grad_clip > 0:
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -196,6 +205,17 @@ def make_loader(dataset, batch_size: int) -> DataLoader:
         pin_memory=torch.cuda.is_available(),
         drop_last=True,
     )
+
+
+def build_projector(config: dict, device: torch.device):
+    spec = config.get("image_projection", {})
+    if not spec.get("enabled", False):
+        return None
+    return ImageProjector(
+        dim=1024,
+        hidden=int(spec.get("hidden", 1024)),
+        dropout=float(spec.get("dropout", 0.3)),
+    ).to(device)
 
 
 def make_scheduler(optimizer, config: dict, total_epochs: int):
@@ -328,12 +348,19 @@ def run_selection(
         flush=True,
     )
 
+    image_projector = build_projector(config, device)
+    if image_projector is not None:
+        with torch.no_grad():
+            val_folds = [
+                (eeg, image_projector(gallery), labels)
+                for eeg, gallery, labels in val_folds
+            ]
     loader = build_loader(
         data, image_features, text_features, split.train_concepts, config, seed
     )
     model = build_model(config).to(device)
     optimizer = torch.optim.AdamW(
-        model.parameters(),
+        list(model.parameters()) + (list(image_projector.parameters()) if image_projector else []),
         lr=float(config["train"]["lr"]),
         weight_decay=float(config["train"]["weight_decay"]),
     )
@@ -345,7 +372,7 @@ def run_selection(
 
     for epoch in range(1, max_epochs + 1):
         train_loss = train_one_epoch(
-            model, loader, optimizer, device, subject_index(subject), config
+            model, loader, optimizer, device, subject_index(subject), config, image_projector
         )
         if scheduler is not None:
             scheduler.step()
@@ -394,6 +421,7 @@ def run_selection(
                     "subject": subject,
                     "epoch": epoch,
                     "val": {"top1": val["top1"], "top5": val["top5"]},
+                    "image_projector": image_projector.state_dict() if image_projector else None,
                     "val_img0": {"top1": val_img0_metrics["top1"], "top5": val_img0_metrics["top5"]},
                 },
                 output_dir / "best.pt",
@@ -447,6 +475,7 @@ def run_final(
     data = mask_time_window(data, times, config.get("time_window"))
     data, channels = select_channels(data, channels, config.get("channels"))
     image_features, text_features = load_features(train_features_path)
+    image_projector = build_projector(config, device)
     all_concepts = np.arange(data.shape[0] // 10)
     train_dataset = build_training_dataset(
         data,
@@ -465,7 +494,7 @@ def run_final(
     )
     model = build_model(config).to(device)
     optimizer = torch.optim.AdamW(
-        model.parameters(),
+        list(model.parameters()) + (list(image_projector.parameters()) if image_projector else []),
         lr=float(config["train"]["lr"]),
         weight_decay=float(config["train"]["weight_decay"]),
     )
@@ -474,7 +503,7 @@ def run_final(
     started = time.time()
     for epoch in range(1, epochs + 1):
         train_loss = train_one_epoch(
-            model, loader, optimizer, device, subject_index(subject), config
+            model, loader, optimizer, device, subject_index(subject), config, image_projector
         )
         if scheduler is not None:
             scheduler.step()
@@ -486,6 +515,9 @@ def run_final(
     test_data = mask_time_window(test_data, test_times, config.get("time_window"))
     test_data, _ = select_channels(test_data, test_channels, config.get("channels"))
     test_image_features, _ = load_features(test_features_path)
+    if image_projector is not None:
+        with torch.no_grad():
+            test_image_features = image_projector(test_image_features)
     test_eeg, test_gallery, test_labels = build_test(test_data, test_image_features)
     metrics = evaluate(
         model,
@@ -515,7 +547,13 @@ def run_final(
     save_json(output_dir / "metrics.json", payload)
     save_json(output_dir / "per_image_rank.json", {"ranks": metrics["ranks"]})
     torch.save(
-        {"model": model.state_dict(), "config": config, "subject": subject, "epochs": epochs},
+        {
+            "model": model.state_dict(),
+            "config": config,
+            "subject": subject,
+            "epochs": epochs,
+            "image_projector": image_projector.state_dict() if image_projector else None,
+        },
         output_dir / "model.pt",
     )
     print(
