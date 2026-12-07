@@ -60,6 +60,7 @@ def build_model(config: dict):
         dropout=m["dropout"],
         layers=m["layers"],
         strip_subject_token=bool(m.get("strip_subject_token", False)),
+        subject_adapter=bool(m.get("subject_adapter", False)),
     )
 
 
