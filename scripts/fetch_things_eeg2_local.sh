@@ -25,7 +25,9 @@ flock -n 9 || { echo "fetch already running"; exit 0; }
 get() {  # get RELPATH -> $RAW/RELPATH, resumable
   local rel=$1 dst=$RAW/$1
   mkdir -p "$(dirname "$dst")"
-  curl -fL --noproxy '*' --retry 5 --retry-delay 10 -C - -sS -o "$dst" "$BASE/$rel"
+  # Resume when the server honours ranges; otherwise restart the file.
+  curl -fL --noproxy '*' --retry 5 --retry-delay 10 -C - -sS -o "$dst" "$BASE/$rel" ||
+    curl -fL --noproxy '*' --retry 5 --retry-delay 10 -sS -o "$dst" "$BASE/$rel"
 }
 
 verify() {  # verify RELPATH against SHA256SUMS
@@ -36,10 +38,19 @@ verify() {  # verify RELPATH against SHA256SUMS
   [ "$want" = "$got" ] || { echo "checksum mismatch for $rel" >&2; rm -f "$RAW/$rel"; return 1; }
 }
 
-get SHA256SUMS
+have() {  # true if RELPATH exists and matches its checksum (never deletes)
+  local rel=$1 want
+  [ -f "$RAW/$rel" ] || return 1
+  want=$(awk -v f="$rel" '{p=$2; sub(/^\*/,"",p); sub(/^\.\//,"",p)} p==f {print $1}' "$RAW/SHA256SUMS")
+  [ -n "$want" ] && [ "$want" = "$(sha256sum "$RAW/$rel" | awk '{print $1}')" ]
+}
+
+fetch() { have "$1" || { get "$1" && verify "$1"; }; }
+
+rm -f "$RAW/SHA256SUMS"; get SHA256SUMS
 for rel in ViT-H-14_features_train.pt ViT-H-14_features_test.pt images_set.tar.gz; do
   if [ ! -f "$OUT/.$rel.ok" ]; then
-    get "$rel" && verify "$rel"
+    fetch "$rel"
     cp "$RAW/$rel" "$OUT/$rel" && touch "$OUT/.$rel.ok"
   fi
 done
@@ -49,8 +60,8 @@ for sub in $SUBJECTS; do
   tr=Preprocessed_data_250Hz/$sub/preprocessed_eeg_training.npy
   te=Preprocessed_data_250Hz/$sub/preprocessed_eeg_test.npy
   echo "$(date -u +%FT%TZ) $sub download"
-  get "$tr" && verify "$tr"
-  get "$te" && verify "$te"
+  fetch "$tr"
+  fetch "$te"
   echo "$(date -u +%FT%TZ) $sub convert"
   OMP_NUM_THREADS=2 "$PY" -I "$REPO/src/bci/compact_eeg.py" "$RAW/$tr" "$RAW/$te" "$OUT/$sub"
   rm -f "$RAW/$tr" "$RAW/$te"

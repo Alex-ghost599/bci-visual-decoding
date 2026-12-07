@@ -30,6 +30,8 @@ _ALLOWED = {
     ("numpy._core.multiarray", "_reconstruct"),
     ("numpy.core.multiarray", "scalar"),
     ("numpy._core.multiarray", "scalar"),
+    ("numpy.core.numeric", "_frombuffer"),
+    ("numpy._core.numeric", "_frombuffer"),
     ("numpy", "ndarray"),
     ("numpy", "dtype"),
     ("builtins", "dict"),
@@ -48,13 +50,19 @@ class _SafeUnpickler(pickle.Unpickler):
 def safe_load_record(path: Path) -> dict:
     """Read a pickled-object .npy file, allowing only numpy/builtin globals."""
     with open(path, "rb") as handle:
-        version = np.lib.format.read_magic(handle)
-        if version == (1, 0):
-            shape, _, dtype = np.lib.format.read_array_header_1_0(handle)
-        else:
-            shape, _, dtype = np.lib.format.read_array_header_2_0(handle)
-        if dtype != np.dtype(object):
-            raise TypeError(f"{path}: expected an object array, got {dtype}")
+        magic = handle.read(6)
+        handle.seek(0)
+        if magic == b"\x93NUMPY":
+            version = np.lib.format.read_magic(handle)
+            if version == (1, 0):
+                _, _, dtype = np.lib.format.read_array_header_1_0(handle)
+            else:
+                _, _, dtype = np.lib.format.read_array_header_2_0(handle)
+            if dtype != np.dtype(object):
+                raise TypeError(f"{path}: expected an object array, got {dtype}")
+        elif magic[:1] != b"\x80":
+            # np.load(allow_pickle=True) also accepts a bare pickle stream.
+            raise TypeError(f"{path}: neither .npy nor pickle data")
         record = _SafeUnpickler(io.BufferedReader(handle)).load()
     if isinstance(record, np.ndarray) and record.shape == ():
         record = record.item()

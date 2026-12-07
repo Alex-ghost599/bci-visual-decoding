@@ -1,0 +1,32 @@
+{
+  "description": "D1: LOSO masked-EEG TTT alignment diagnostic (rho/beta) on a subject-agnostic T2e2 encoder",
+  "seed": 20261208,
+  "split_seed": 20261205,
+  "n_val": 200,
+  "subjects": ["sub-01", "sub-02", "sub-03", "sub-04", "sub-05", "sub-06", "sub-07", "sub-08", "sub-09", "sub-10"],
+  "folds": ["sub-08", "sub-01", "sub-05", "sub-02", "sub-03", "sub-04", "sub-06", "sub-07", "sub-09", "sub-10"],
+  "model": {"num_channels": 63, "seq_len": 250, "d_model": 250, "n_heads": 4, "d_ff": 256, "dropout": 0.25, "layers": 1},
+  "train": {
+    "batch_size": 512,
+    "lr": 0.0003,
+    "weight_decay": 0.01,
+    "max_epochs": 30,
+    "warmup_epochs": 2,
+    "patience": 6,
+    "grad_clip": 1.0,
+    "alpha": 0.99,
+    "recon_weight": 1.0,
+    "mask_patch": 25,
+    "mask_ratio": 0.5,
+    "steps_per_epoch": null
+  },
+  "ttt": {
+    "conditions": ["recon", "recon_wrong", "oracle"],
+    "optimizer": "sgd",
+    "lrs": {"recon": [0.01, 0.1, 1.0], "recon_wrong": [0.1], "oracle": [0.01, 0.1]},
+    "steps": 64,
+    "record": [0, 1, 2, 4, 8, 16, 32, 64],
+    "batch": 256,
+    "eval_batch": 1024
+  }
+}
