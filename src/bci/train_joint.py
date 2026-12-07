@@ -171,7 +171,7 @@ def main() -> int:
             data_root, subject, config
         )
         subject_data_np[subject] = data
-        data_list.append(torch.from_numpy(data.astype(np.float16)))
+        data_list.append(torch.from_numpy(data.reshape(-1, data.shape[2], data.shape[3]).astype(np.float16)))
         if features is None:
             features, text_features = load_features(train_features_path)
             test_features = load_features(test_features_path)[0]
