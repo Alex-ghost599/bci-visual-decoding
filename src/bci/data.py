@@ -121,6 +121,7 @@ class EEGDataset(Dataset):
         repetition_mode: str = "individual",
         seed: int = 0,
         channel_dropout: float = 0.0,
+        noise_std: float = 0.0,
     ) -> None:
         if repetition_mode not in {"individual", "average_random"}:
             raise ValueError(f"Unknown repetition_mode: {repetition_mode}")
@@ -134,6 +135,9 @@ class EEGDataset(Dataset):
         self.channel_dropout = float(channel_dropout)
         if not 0.0 <= self.channel_dropout < 1.0:
             raise ValueError("channel_dropout must be in [0, 1)")
+        self.noise_std = float(noise_std)
+        if self.noise_std < 0:
+            raise ValueError("noise_std must be non-negative")
         self.rng = np.random.RandomState(seed)
 
     def __len__(self) -> int:
@@ -154,6 +158,8 @@ class EEGDataset(Dataset):
         if self.channel_dropout > 0:
             keep = (torch.rand(eeg.size(0)) >= self.channel_dropout).to(eeg.dtype)
             eeg = eeg * keep[:, None]
+        if self.noise_std > 0:
+            eeg = eeg + torch.randn_like(eeg) * self.noise_std
         return eeg, self.image_features[image], self.text_features[text], image
 
 
@@ -165,6 +171,7 @@ def build_training_dataset(
     repetition_mode: str = "individual",
     seed: int = 0,
     channel_dropout: float = 0.0,
+    noise_std: float = 0.0,
 ) -> EEGDataset:
     """Flatten (concept, image, repetition) into training samples."""
     n_images = 10
@@ -190,6 +197,7 @@ def build_training_dataset(
         repetition_mode=repetition_mode,
         seed=seed,
         channel_dropout=channel_dropout,
+        noise_std=noise_std,
     )
 
 
