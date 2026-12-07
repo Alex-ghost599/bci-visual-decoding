@@ -178,8 +178,9 @@ def main() -> int:
         test_paths[subject] = (test_path, test_features_path)
         print(f"loaded {subject}: {data.shape}", flush=True)
 
+    n_concepts = subject_data_np[subjects[0]].shape[0] // 10
     split = make_split(
-        n_concepts=data_list[0].shape[0] // 10,
+        n_concepts=n_concepts,
         n_val=int(config["protocol"]["n_val_concepts"]),
         seed=seed,
         subject=subjects[0],
@@ -188,7 +189,7 @@ def main() -> int:
     assert all(
         np.array_equal(
             make_split(
-                data_list[0].shape[0] // 10,
+                n_concepts,
                 int(config["protocol"]["n_val_concepts"]),
                 seed,
                 subject,
@@ -297,7 +298,7 @@ def main() -> int:
 
     # Final joint training on all concepts at the selected joint epoch.
     final_joint = train_joint(
-        data_list, features, text_features, np.arange(data_list[0].shape[0] // 10),
+        data_list, features, text_features, np.arange(n_concepts),
         config, device, int(best_joint["epoch"]), seed,
     )
     final_records = {}
