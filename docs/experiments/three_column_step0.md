@@ -17,18 +17,20 @@ old single-fold runs.
 
 | Model | Validation Raw | Validation Inductive | Test Raw | Test Inductive | Test Transductive |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| B0 | 18.27 / 45.32 | 23.48 / 51.81 | 25.15 / 56.50 | **36.70 / 69.75** | 47.20 / 75.30 |
+| B0 | 18.27 / 45.32 | 23.48 / 51.81 | 25.15 / 56.50 | **37.25 / 69.75** | 47.20 / 75.30 |
 | E2 repetition-consistent | 17.96 / 43.09 | 19.93 / 46.08 | 29.60 / 62.00 | 34.00 / 66.50 | 44.00 / 74.90 |
 
 ## Answers
 
-1. **Inductive calibration preserves the E5 gain.** B0 reaches 36.70% / 69.75%
+1. **Inductive calibration preserves the E5 gain.** B0 reaches 37.25% / 69.75%
    inductively, versus 36.35% / 68.95% for the old transductive E5 CSLS. The E5
    gain was therefore mostly available without reading other test queries.
 2. **E2 does not survive the corrected protocol.** E2 has higher raw test Top-1
    (29.60% vs 25.15%) but lower 10-fold validation and lower inductive test
-   (34.00% vs 36.70%). It is not selected under the strict three-column rule.
+   (34.00% vs 37.25%). It is not selected under the strict three-column rule.
 3. The transductive Dual-Softmax upper bound is about 47% Top-1 for B0. It is
    explicitly not comparable to the inductive column.
 
-Artifacts: `runs/step0-b0-v2/`, `runs/step0-e2-v2/`.
+The 37.25 figure is the strict-reference rerun (`runs/step0-b0-v2b/`), replacing the pre-fix 36.70 in earlier notes.
+
+Artifacts: `runs/step0-b0-v2b/`, `runs/step0-e2-v2/`.

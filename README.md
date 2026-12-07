@@ -122,7 +122,7 @@ preprocessing. See [docs/experiments/repetition_curve.md](docs/experiments/repet
 Phase 0 results: [docs/experiments/repetition_curve_results.md](docs/experiments/repetition_curve_results.md).
 Comparison and selected contribution: [docs/experiments/comparison.md](docs/experiments/comparison.md).
 
-Selected result: **T2e2 (T1d recipe + subject-token fix)** reached 47.95% / 79.60% inductive-calibrated and 38.60% / 71.65% inductive-raw on the test set, versus 36.70% / 69.75% and 25.15% / 56.50% for B0. See the comparison document.
+Selected result: **J1 (T2e2 + shared-split joint training + subject adapters)** reached 50.80% / 82.40% inductive-calibrated and 42.50% / 74.85% inductive-raw on the test set, versus 37.25% / 69.75% and 25.15% / 56.50% for B0. See the comparison document.
 Calibration details: [docs/experiments/calibration_results.md](docs/experiments/calibration_results.md).
 Channel and time-window ablations: [docs/experiments/ablation_results.md](docs/experiments/ablation_results.md).
 Multi-positive training result: [docs/experiments/multi_positive_results.md](docs/experiments/multi_positive_results.md).

@@ -9,7 +9,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 
 | ID | Status | Question | Single change | Run / artifact | Decision |
 | --- | --- | --- | --- | --- | --- |
-| B0 | done | Reproduce ATM-S on THINGS-EEG2 with the course-compliant protocol | Baseline | `baseline-atms-all-1gpu-20261206T1010Z` | Reference for all comparisons: Top-1 25.15% +/- 5.99, Top-5 56.45% +/- 7.34 |
+| B0 | done | Reproduce ATM-S on THINGS-EEG2 with the course-compliant protocol | Baseline | `baseline-atms-all-1gpu-20261206T1010Z` | Reference: raw 25.15 / 56.50; inductive calibrated 37.25 / 69.75; transductive 47.20 / 75.30 |
 | E0 | done | How many test repetitions are needed? | Test repetition count only; frozen models | `exp-repetition-curve-20261206T1320Z` | Supporting efficiency result: 20 reps retain 92.6% Top-1 / 94.6% Top-5; 40 reps near saturation; per-subject range 10-80 |
 | E1 | rejected | Does aggregation in embedding or logit space beat waveform averaging? | Inference aggregation only; frozen models | `exp-aggregation-20261206T1340Z` | Exploratory test gain (+3.35 Top-1 at r=80) not promoted |
 | E1v | done | Does embedding aggregation beat waveform on held-out validation concepts? | Frozen selection checkpoints + 200 held-out concepts | `exp-aggregation-validation-20261206T1355Z` | Mixed: Top-1 20.55% vs 21.80%, Top-5 47.50% vs 46.45%; E1 remains rejected |
@@ -25,10 +25,10 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | T1b | negative | Add normalized MSE auxiliary loss | MSE weight 0.1 | `t1b-r4-sub08` | Sub-08 40.50 / 75.00; full-10 stopped when superseded |
 | T1c | negative | Larger batch 1024 | batch size only | `t1c-r4-sub08` | Sub-08 38.00 / 68.50; worse |
 | T1d | component | Add E2 repetition averaging to T1b | E2 averaging only | `t1d-r4-sub08` | Sub-08 46.50 / 77.50 |
-| T2 | promoted | Fix subject-token/channel truncation in T1d | one slice fix | `t2e2-full-20261207` | Raw 38.50 / 71.65; inductive 47.95 / 79.60; selected |
+| T2 | component | Fix subject-token/channel truncation in T1d | one slice fix | `t2e2-full-20261207`; `step1-t2e2-v2c` | Raw 38.60 / 71.65; inductive 47.80 / 79.55; best single-subject recipe; superseded by J1 |
 | M1 | negative | Lightweight EEGProject encoder | architecture only | `m1-linear-sub08`, `m1-conv-sub08` | Sub-08 38.00/72.00 and 31.00/71.00; below T2 |
 | M2 | negative | Shared semantic projection | image projection head | `m2-ssp-sub08` | Val 25.50/55.60, Test 50.00/81.50; below T2e2 validation; rejected |
-| J1 | not run | Joint 10-subject pretraining + fine-tuning | joint training | — | No claim |
+| J1 | promoted | Joint 10-subject pretraining + fine-tuning with shared split | joint training + subject adapters | `j1-full-20261207`; `j1-full-cal` | Selection val 25.26 / 55.36; test raw 42.50 / 74.85; inductive 50.80 / 82.40; transductive 63.50 / 87.30; shared split audit passes; new best |
 
 ## Promotion rule
 

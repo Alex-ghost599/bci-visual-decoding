@@ -12,18 +12,18 @@
 
 ## Full 10-subject T2 (T1d + token fix)
 
-Run `t2e2-full-20261207`, raw test **38.50% / 71.65%**.
+Run `t2e2-full-20261207`, raw test **38.60% / 71.65%**.
 
 Three-column evaluation (`step1-t2e2-v2b`):
 
 | Column | Validation | Test |
 | --- | ---: | ---: |
 | Inductive Raw | — | 38.60 / 71.65 |
-| Inductive Calibrated | 25.21 / 53.97 | **47.95 / 79.60** |
+| Inductive Calibrated | 25.21 / 53.97 | **47.80 / 79.55** |
 | Transductive Calibrated [TRANSDUCTIVE] | 27.44 / 55.99 | **58.95 / 85.10** |
 
-The inductive result improves over B0 inductive (36.70 / 69.75) by
-**+11.25 Top-1 / +9.85 Top-5** on test, while validation also improves over B0
+The inductive result improves over B0 inductive (37.25 / 69.75) by
+**+10.55 Top-1 / +9.80 Top-5** on test, while validation also improves over B0
 (25.21 / 53.97 vs 23.48 / 51.81). Pairing shuffle is near chance.
 
 T1b full-10 was stopped after partial progress once T1d/T2 superseded it; the

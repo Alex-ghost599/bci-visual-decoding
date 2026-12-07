@@ -1,0 +1,97 @@
+# Step 3 J1: Shared-Split Joint Training
+
+## Compliance
+
+J1 uses `protocol.shared_split = true`: every subject uses the same 200
+validation concepts and the same 1,454 training concepts. The split seed is
+`20261205`; there is no `subject_index` offset. An audit on the actual split
+returns:
+
+- all ten `val_concepts` arrays are element-wise equal;
+- all ten `train_concepts` arrays are element-wise equal;
+- `train_concepts ∩ val_concepts = 0`;
+- 1,454 training concepts and 200 validation concepts.
+
+The unit test `test_shared_split_is_identical_across_subjects` enforces the same
+properties. This prevents concept leakage across subjects during joint training.
+
+Memory safety: the ten training arrays are stored as `float16` in the joint
+dataset (about 21 GB total) and converted to `float32` per sampled item. The
+training process also keeps the `float32` arrays used by validation/fine-tuning;
+the ACP node had sufficient memory and the full run completed without OOM.
+
+## Architecture and training
+
+The backbone is T2e2:
+
+- ATMS with `strip_subject_token = true`;
+- L2-normalized contrastive features and `exp()` temperature clamping;
+- unique-image batches with repeated batch budget;
+- warmup + cosine learning-rate schedule;
+- normalized MSE auxiliary loss;
+- E2 random 1--4 repetition averaging.
+
+J1 adds a zero-initialized per-subject residual spatial adapter,
+`x + sub_proj[s](x)`, plus the existing subject embedding. At initialization the
+adapter is exactly the T2e2 function.
+
+Selection:
+
+1. Joint training on the ten subjects' 1,454 shared training concepts for up to
+   20 epochs; the best joint validation epoch was **20** (19.76 / 48.13).
+2. Per-subject fine-tuning from that joint checkpoint with `lr = 1e-4`, up to 8
+   epochs and patience 4. Selected fine-tune epochs were 6, 5, 8, 8, 7, 8, 7, 8,
+   8, 7 for sub-01 through sub-10.
+
+Final:
+
+1. Re-run joint training on all 1,654 concepts for the selected 20 epochs.
+2. Fine-tune each subject for its selected fine-tune epoch on all 1,654
+   concepts; epoch 0 would retain the joint model, but no subject selected 0.
+3. Evaluate the official 200-way test once per subject.
+
+## Results
+
+Ten-subject means (sample standard deviation across subjects):
+
+| Column | Selection validation (10-fold) | Test (200-way) |
+| --- | ---: | ---: |
+| Inductive Raw | 25.26 / 55.36 | **42.50 / 74.85** |
+| Inductive Calibrated | 29.55 / 60.53 | **50.80 / 82.40** |
+| Transductive Calibrated [TRANSDUCTIVE (batch test-time)] | — | **63.50 / 87.30** |
+
+The calibration table uses the fixed strict leave-one-fold-out validation
+reference. Inductive Calibrated selected `ind_csls_50` or `ind_csls_l2_50` per
+subject; the transductive column selected `trans_dual_0.5_3` or
+`trans_dual_0.5_5` per subject.
+
+Pairing shuffle control after calibration: inductive **0.50 / 2.15**, transductive
+**0.65 / 2.15**; both are near the 0.50 / 2.50 chance level.
+
+## Comparison with T2e2
+
+| Metric | T2e2 | J1 | J1 - T2e2 |
+| --- | ---: | ---: | ---: |
+| Validation raw | 22.66 / 50.26 | 25.26 / 55.36 | +2.60 / +5.30 |
+| Validation calibrated (`ind_csls_50`) | 24.98 / 53.84 | 29.55 / 60.53 | +4.57 / +6.45 |
+| Test raw | 38.60 / 71.65 | 42.50 / 74.85 | +3.90 / +3.20 |
+| Test inductive calibrated | 47.80 / 79.55 | 50.80 / 82.40 | +3.00 / +2.85 |
+| Test transductive [TRANSDUCTIVE] | 58.95 / 85.10 | 63.50 / 87.30 | +4.55 / +2.20 |
+
+The selection-stage epoch metric for J1 (25.26 / 55.36) is a near-tie with
+T2e2's training-time 10-fold mean (25.21 / 53.97): +0.05 Top-1, +1.39 Top-5.
+The stronger evidence is the calibrated validation (+4.57 / +6.45) and the
+independent test set (+3.90 / +3.20 raw; +3.00 / +2.85 calibrated).
+
+## Decision
+
+J1 is promoted as the new best full-10 result. T2e2 remains the best
+single-subject recipe and the backbone of J1.
+
+Caveat: J1 has one seed for the final joint/fine-tune schedule. The shared
+split and zero-overlap checks are enforced, but a second-seed robustness run
+has not been executed. The claim is therefore "best observed under the fixed
+protocol", not "seed-invariant".
+
+Artifacts: `runs/j1-full-20261207/`, `runs/j1-full-cal/`,
+`configs/experiments/j1_shared_joint.json`, `src/bci/train_joint.py`.
