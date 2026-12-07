@@ -1,64 +1,57 @@
-# Optimization Comparison and Selected Contribution
+# Optimization Comparison (Three-Column Protocol)
 
-The primary comparison is **training scheme + E5 CSLS** versus **B0 + E5 CSLS**.
-E5 is an inference calibration and is orthogonal to training. Raw E5-free numbers
-are descriptive only.
+The primary comparison is now **training + E5/inductive calibration** under the
+strict three-column protocol. Inductive and transductive numbers are never
+mixed.
 
-## Baseline and selected result
+| Configuration | Test Inductive Raw | Test Inductive Calibrated | Test Transductive [TRANSDUCTIVE] | Verdict |
+| --- | ---: | ---: | ---: | --- |
+| B0 | 25.15 / 56.50 | 36.70 / 69.75 | 47.20 / 75.30 | Reference |
+| E2 repetition-consistent | 29.60 / 62.00 | 34.00 / 66.50 | 44.00 / 74.90 | Superseded |
+| **T2e2 (T1d + token fix)** | **38.60 / 71.65** | **47.95 / 79.60** | **58.95 / 85.10** | **Selected** |
+| E5 CSLS on B0 | — | — | 36.35 / 68.95 | Transductive component only |
+| E8 Gaussian + CSLS | — | — | 38.20 / 71.35 split 1; 36.45 / 69.20 split 2 | Not confirmed |
+| M1 EEGProject | sub-08 38.00 / 72.00 (linear); 31.00 / 71.00 (conv) | — | — | Rejected |
+| E3 channel subsets | 24.75 / 24.50 / 20.00 | 35.05 / 34.70 / 30.00 | — | Rejected |
+| E4 time windows | 23.00 / 22.40 / 2.20 | 31.90 / 30.35 / 2.20 | — | Rejected |
 
-| Split | Configuration | Top-1 | Top-5 |
-| --- | --- | ---: | ---: |
-| original | B0 | 25.15% | 56.45% |
-| original | B0 + E5 | 36.35% | 68.95% |
-| original | **E2 + E5** | **38.35%** | **71.05%** |
-| new | B0-new | 25.90% | 56.70% |
-| new | B0-new + E5 | 36.40% | 69.65% |
-| new | **E2-new + E5** | **39.85%** | **71.00%** |
+## Selected: T2e2
 
-E2 is repetition-consistent training: during training each image uses a random
-non-empty average of its four repetitions. E5 is validation-selected CSLS
-re-ranking of the frozen model scores.
+T2e2 combines:
 
-## All training and inference schemes
+- T1 recipe: L2-normalized contrastive features, `exp()` temperature clamp,
+  unique-image batches with repeated batch budget, warmup + cosine schedule, and
+  normalized MSE auxiliary loss.
+- E2 random 1-4 repetition averaging.
+- T2 fix: retain the 63 real channel tokens and remove the prepended subject
+  token before the spatial convolution.
 
-| Scheme | Raw test | With E5 | Decision |
-| --- | --- | ---: | --- |
-| B0 baseline | 25.15 / 56.45 | 36.35 / 68.95 | Reference |
-| E0 repetition count | 20 reps: 23.29 / 53.43; 40: 24.54 / 55.34 | — | Supporting efficiency result |
-| E1 inference aggregation | 28.50 / 59.10 | — | Rejected: validation mixed |
-| E2 repetition-consistent | 29.55 / 62.00; new 29.65 / 61.55 | **38.35 / 71.05; new 39.85 / 71.00** | **Selected** |
-| E3 channel subsets | posterior24 24.75 / 53.60; visual17 24.50 / 54.20; occipital8 20.00 / 49.60 | 35.05 / 65.00; 34.70 / 66.75; 30.00 / 60.65 | Rejected: below E5 |
-| E4 time windows | early 23.00 / 52.80; mid 22.40 / 53.40; late 2.20 / 8.50 | 31.90 / 63.10; 30.35 / 66.30; 2.20 / 8.50 | Rejected: below E5 |
-| E5 CSLS on B0 | 36.35 / 68.95; new 36.40 / 69.65 | — | Component of the selected result |
-| E6 multi-positive | 23.40 / 54.15 | 34.60 / 66.05 | Rejected |
-| E7 channel dropout | 24.80 / 55.60 | 36.25 / 69.05 | Tie with E5, not better |
-| E8 Gaussian noise | 25.75 / 56.35; new 25.35 / 56.45 | 38.20 / 71.35; new 36.45 / 69.20 | Not confirmed: split-dependent |
+Three-column result on 10 subjects:
 
-## Selected contribution: E2 + E5
+| Column | Validation (10-fold) | Test |
+| --- | ---: | ---: |
+| Inductive Raw | — | 38.60 / 71.65 |
+| Inductive Calibrated | 25.21 / 53.97 | **47.95 / 79.60** |
+| Transductive Calibrated [TRANSDUCTIVE] | 27.44 / 55.99 | **58.95 / 85.10** |
 
-- E2 raw improves on both splits (+4.4 and +3.75 Top-1 over raw baseline).
-- E2 + E5 improves over B0 + E5 on both splits:
-  - original: **+2.00 Top-1 / +2.10 Top-5**
-  - new: **+3.45 Top-1 / +1.35 Top-5**
-- New-split pairing shuffle: **0.60% / 2.55%**, near chance.
-- The calibration component is selected on held-out concepts; the test set is
-  evaluated once.
-- The raw E2 validation mean is lower than baseline validation (20.80% vs
-  21.80%), so the report must state this limitation. The promotion rests on
-  consistency across two splits, not on a validation-mean win.
+Inductive test improves over B0 inductive by **+11.25 Top-1 / +9.85 Top-5**;
+validation also improves (**+1.73 / +2.16**). The pairing shuffle is near
+chance. The transductive Sinkhorn/Dual-Softmax column is an offline upper bound,
+not the main result.
 
-## Why E8 was not selected
+## Step 0 conclusion
 
-E8 + E5 reached **38.20 / 71.35** on the original split, but on the new split it
-reached **36.45 / 69.20** while B0-new + E5 reached **36.40 / 69.65**. The
-apparent gain was split-dependent and did not reproduce.
+B0 inductive calibrated (36.70 / 69.75) preserves essentially all of the old
+transductive E5 CSLS gain (36.35 / 68.95). E2 without the new recipe does not
+survive the strict protocol (34.00 / 66.50); its earlier advantage depended on
+raw/transductive reporting.
 
-## Artifacts
+## Not completed in this pass
 
-- E2 original: `runs/exp-repetition-consistent-res-20261206T1905Z/`
-- E2 original calibration: `runs/exp-e2-cal/`
-- E2 new split: `runs/exp-newspllit-repconsistent-20261207T1130Z/`
-- E2 new calibration: `runs/exp-newspllit-repconsistent-cal-gpu-20261207T1335Z/`
-- Full registry: `docs/experiments/registry.md`
-- E5/calibration details: `docs/experiments/calibration_results.md`
-- New-split details: `docs/experiments/new_split_results.md`
+- M2 shared semantic projection (SSP) was not implemented or evaluated.
+- J1 10-subject joint pretraining/fine-tuning was not implemented or evaluated.
+- T1b full-10 was stopped after partial progress once T1d/T2 superseded it.
+- No results are claimed for M2 or J1.
+
+Artifacts: `runs/t2e2-full-20261207/`, `runs/step1-t2e2-v2b/`,
+`runs/step0-b0-v2/`, `runs/step0-e2-v2/`, `runs/m1-*-sub08/`.
