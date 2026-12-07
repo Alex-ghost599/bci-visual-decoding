@@ -25,9 +25,9 @@ old single-fold runs.
 1. **Inductive calibration preserves the E5 gain.** B0 reaches 37.25% / 69.75%
    inductively, versus 36.35% / 68.95% for the old transductive E5 CSLS. The E5
    gain was therefore mostly available without reading other test queries.
-2. **E2 does not survive the corrected protocol.** E2 has higher raw test Top-1
-   (29.60% vs 25.15%) but lower 10-fold validation and lower inductive test
-   (34.00% vs 37.25%). It is not selected under the strict three-column rule.
+2. **E2 does not survive the corrected protocol.** E2 does not improve raw test
+   Top-1 (23.50% vs 25.15%) and is lower on 10-fold validation and inductive test
+   (29.50% vs 37.25%). It is not selected under the strict three-column rule.
 3. The transductive Dual-Softmax upper bound is about 47% Top-1 for B0. It is
    explicitly not comparable to the inductive column.
 
