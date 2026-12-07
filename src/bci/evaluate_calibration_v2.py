@@ -78,17 +78,17 @@ def inductive_scores(q, g, ref, method, cache):
             eigvals = eigvals.clamp_min(1e-6)
             cache[key] = eigvecs @ torch.diag(eigvals.rsqrt()) @ eigvecs.t()
         return (q - cache["mean"]) @ cache[key] @ g.t()
-    if method.startswith("ind_csls_"):
-        k = int(method.rsplit("_", 1)[1])
-        scores = q @ g.t()
-        gk = torch.topk(ref @ g.t(), k, dim=0).values.mean(dim=0)
-        return scores - gk[None, :]
     if method.startswith("ind_csls_l2_"):
         k = int(method.rsplit("_", 1)[1])
         qn = F.normalize(q, dim=1)
         gn = F.normalize(g, dim=1)
         scores = qn @ gn.t()
         gk = torch.topk(F.normalize(ref, dim=1) @ gn.t(), k, dim=0).values.mean(dim=0)
+        return scores - gk[None, :]
+    if method.startswith("ind_csls_"):
+        k = int(method.rsplit("_", 1)[1])
+        scores = q @ g.t()
+        gk = torch.topk(ref @ g.t(), k, dim=0).values.mean(dim=0)
         return scores - gk[None, :]
     raise ValueError(method)
 
@@ -236,11 +236,17 @@ def main() -> int:
             embed(select_model, eeg, subject_id, device, int(config["batch_size"]))
             for eeg, _, _ in val_folds
         ]
-        ref_val = torch.cat(q_val_folds, dim=0)
-        cache = {"mean": ref_val.mean(dim=0)}
         for method in inductive_methods:
             vals = []
-            for q_fold, (_, gallery, labels) in zip(q_val_folds, val_folds):
+            for fold_index, (q_fold, gallery, labels) in enumerate(
+                ((q, g, l) for q, (_, g, l) in zip(q_val_folds, val_folds))
+            ):
+                # Strict zero-overlap validation: the reference for fold f
+                # contains only the other nine folds.
+                ref_val = torch.cat(
+                    [q for j, q in enumerate(q_val_folds) if j != fold_index], dim=0
+                )
+                cache = {"mean": ref_val.mean(dim=0)}
                 scores = inductive_scores(q_fold, gallery, ref_val, method, cache)
                 vals.append(metrics_from_scores(scores, labels))
             rows.append(
