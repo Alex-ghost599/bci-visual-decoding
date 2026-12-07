@@ -24,7 +24,7 @@ import torch
 
 from bci.data import data_paths, load_eeg, load_features, mask_time_window, select_channels, subject_index
 from bci.metrics import retrieval_metrics
-from bci.model import ATMS
+from bci.model import ATMS, EEGProject
 
 
 def parse_args() -> argparse.Namespace:
@@ -40,8 +40,16 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def build_model(config: dict) -> ATMS:
+def build_model(config: dict):
     m = config["model"]
+    if m.get("architecture", "atms") == "eegproject":
+        return EEGProject(
+            num_channels=m["num_channels"],
+            seq_len=m["seq_len"],
+            proj_dim=1024,
+            variant=m.get("variant", "linear"),
+            dropout=m.get("dropout", 0.5),
+        )
     return ATMS(
         num_subjects=m["num_subjects"],
         num_channels=m["num_channels"],
@@ -51,6 +59,7 @@ def build_model(config: dict) -> ATMS:
         d_ff=m["d_ff"],
         dropout=m["dropout"],
         layers=m["layers"],
+        strip_subject_token=bool(m.get("strip_subject_token", False)),
     )
 
 
