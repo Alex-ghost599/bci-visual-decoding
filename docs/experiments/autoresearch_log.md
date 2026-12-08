@@ -108,3 +108,5 @@ Decomposition of the LOSO gain over the original baseline (single-trial val Top-
 - one-minute calibration 4.58 -> 5.82: per-user settings (CSLS, calibration lr 0.05) +0.48, then the
   context hypernetwork +0.76 +- 0.18 (9/10 folds): an adapter estimated from the user's unlabelled
   EEG is a better starting point for calibration. It does not improve zero-label generalisation.
+| 27 | 04f97c8 | 5.78 | 5.35 | 6.22 | neutral | E2: a quarter of training instances from THINGS-EEG1 (best zero-label so far, weaker calibration) |
+| 28 | ef264da | 5.78 | 5.17 | 6.40 | neutral | E5: half from THINGS-EEG1 at 18,000 steps (in-domain exposure matched): 49 cross-lab, 10 Hz users neither help nor hurt |
