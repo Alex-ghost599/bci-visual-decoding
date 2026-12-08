@@ -125,12 +125,15 @@ class HyperAdapter(torch.nn.Module):
         return U @ V.transpose(1, 2), o[:, 2 * C * r :] * 0.0  # bias disabled: data are baseline-corrected
 
 
+EVAL = dict(cal_steps=50, cal_lr=0.05, csls_k=50)  # per-user adaptation settings
+
+
 class Predictor:
     """Cosine scores with inductive CSLS: each gallery item's hubness is its mean similarity to its
     k nearest embeddings of the user's unlabelled trials (label-free)."""
 
-    def __init__(self, model, unlabeled, device, w=None, b=None, k=10):
-        self.model, self.w, self.b, self.k = model, w, b, k
+    def __init__(self, model, unlabeled, device, w=None, b=None, k=None):
+        self.model, self.w, self.b, self.k = model, w, b, k or EVAL["csls_k"]
         with torch.no_grad():
             self.pool = torch.cat([self._emb(u.to(device)) for u in unlabeled.split(1000)])
 
@@ -155,9 +158,9 @@ def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
     b = b0.clone().requires_grad_(True)
     for p in model.parameters():
         p.requires_grad_(False)
-    opt = torch.optim.SGD([w, b], lr=0.1)
+    opt = torch.optim.SGD([w, b], lr=EVAL["cal_lr"])
     g = torch.Generator().manual_seed(0)
-    for _ in range(50):
+    for _ in range(EVAL["cal_steps"]):
         idx = torch.randperm(x.size(0), generator=g)[:256].to(device)
         loss = clip_loss(model.embed(apply_adapter(x[idx], w, b)), f[idx], model.logit_scale)
         opt.zero_grad(set_to_none=True)

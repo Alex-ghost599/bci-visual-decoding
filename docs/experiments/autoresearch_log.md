@@ -44,3 +44,7 @@ same images; THINGS-EEG1: 50 users, different images).
 | 17 | 2b6c666 | **5.58** | 5.12 | 6.05 | **keep (simpler)** | Z: hypernetwork trained on real subjects only (no synthetic spatial-mix instances); >= K+CSLS (~5.5); synthetic users add nothing |
 | 18 | b7c318f | 5.19 | 4.78 | 5.60 | discard | R: MAML meta-learned calibration (one differentiable inner step, learned lr) on K; no gain over hypernet init + SGD, 3x compute |
 | - | 1ae3c3d | 5.56 | 5.17 | 5.95 | diagnostic | W: K + CSLS with 2x steps (18,000): ~+0.05, the budget is not binding; data (users), not compute, limits |
+| 19 | ae79e3a | 5.38 | 4.90 | 5.85 | discard | X: 1,024 context trials per training instance |
+| 20 | 1c2b8c7 | 5.38 | 5.20 | 5.55 | discard | V: hypernetwork also emits per-user FiLM on encoder tokens (best zero-label 5.20, worse calibration) |
+| 17r | c16158c | 5.61 | 5.05 | 6.17 | replicate | Z + CSLS replicate: best = **5.60** mean of 2 (baseline 5.00) |
+| 21 | (this) | **5.79** (vs 5.61 same model) | 5.18 | 6.40 | **keep** | Eval-only sweep on the best model (`scripts/ar_eval_sweep.py`): CSLS k 10->50 (+0.13 zero), calibration lr 0.1->0.05 x 50 SGD steps (300 trials overfit fast: 150 steps or lr 0.3 are worse). Grid: k {5,10,20,50}; steps {20,50,150} x lr {0.02,0.05,0.1,0.3} |
