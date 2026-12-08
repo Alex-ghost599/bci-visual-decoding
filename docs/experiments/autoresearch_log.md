@@ -17,3 +17,6 @@ Regression gate: `PYTHONPATH=src pytest -q tests` (baseline 19 passed, 1 skipped
 | 6 | d69a26b | 5.04 | 4.87 | 5.22 | discard | L: cross-subject equivalence InfoNCE (two subjects' views of an image) during training |
 | - | 51f8048 | 4.94 | 4.55 | 5.33 | baseline seed 2 | baseline = 5.00 +- 0.08 over 3 runs; K is +0.43 (~5 sd) |
 | 7 | e480ad7 | 4.60 | 4.10 | 5.10 | discard | N: shared residual image-side head on ViT-H features (overfits training subjects) |
+| 8 | 88a78bf | 4.18 | 4.05 | 4.30 | discard | O: metaalign sensor-token axial encoder (coords-embedded, sensor-attention pooling) instead of ATM-S |
+| 9 | e3204d2 | 4.81 | 4.53 | 5.08 | discard | D: half of training samples single viewings (deployment distribution) |
+| 4r | 2b0f5ad | 5.21 | 4.68 | 5.73 | replicate | K rerun (same seed; GPU nondeterminism): K = 5.32 mean of 2, +0.3 over baseline, all from the calibration track (+0.45); zero-label +0.1 is noise. Rule from here: >+0.25 single run triggers a replicate; keep if 2-run mean > best mean + 0.2 |
