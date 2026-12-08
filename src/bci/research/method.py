@@ -35,6 +35,7 @@ class TrainContext:
     steps: int
     device: torch.device
     seed: int
+    extra: dict | None = None  # optional extra users: name -> (n_images, 1, C, T), rows aligned with images
 
 
 CFG = dict(groups=8, ctx_n=256, rank=8, inst_p=0.0, inst_eps=0.3, inst_gain=0.1, batch=512, lr=3e-4, wd=0.01, warmup=0.05, alpha=0.99, recon=1.0, patch=25, ratio=0.5, clip=1.0)

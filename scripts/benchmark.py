@@ -11,6 +11,8 @@ Protocol (deployment-realistic headline):
 - Queries: single viewings of the 200 validation concepts (10 image folds x 200, one
   viewing each), 200-way retrieval against those images' features. Never available to
   the method before scoring.
+- Optional ``--extra-root``: additional training users (e.g. 50 THINGS-EEG1 users, one viewing
+  of each EEG2 training image), training concepts only; a separate track, not the default metric.
 - Training budget: a fixed number of optimiser steps (fair under shared GPUs).
 - metric = mean over dev users of 0.5 * (Top-1 zero-label + Top-1 one-minute calibration), in %.
 - Test images and sub-08..10's validation-concept trials are never seen by the method;
@@ -46,6 +48,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=int(os.environ.get("TRAIN_STEPS", 9000)))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--extra-root", default=None,
+                    help="extra training users in the compact layout (e.g. THINGS-EEG1 aligned to EEG2 images); "
+                         "training concepts only, dev users and queries unchanged")
     ap.add_argument("--save-model", default=None, help="torch.save the trained model here")
     ap.add_argument("--load-model", default=None,
                     help="skip training and load this model; only valid when train() is unchanged")
@@ -60,10 +65,18 @@ def main() -> int:
     train_images = images_of(train_concepts)
     t0 = time.time()
     train_data = {s: load_subject(root, s).train[torch.from_numpy(train_images)] for s in TRAIN}
+    extra = {}
+    if args.extra_root:
+        for d in sorted(Path(args.extra_root).glob("sub-*")):
+            if (d / "meta.json").exists():
+                arr = np.load(d / "eeg_training_f16.npy", mmap_mode="r")
+                extra[f"x-{d.name}"] = torch.from_numpy(np.ascontiguousarray(arr[train_images]))
+        print(f"extra users: {len(extra)} from {args.extra_root}", flush=True)
     ctx = method.TrainContext(
         subjects=TRAIN, eeg=train_data, images=train_images, img_feat=feats.train_img,
         txt_feat=feats.train_txt, steps=args.steps, device=device,
-        seed=SEED + int(os.environ.get("AR_TRAIN_SEED_OFFSET", 0)))  # offset only for noise estimates
+        seed=SEED + int(os.environ.get("AR_TRAIN_SEED_OFFSET", 0)),  # offset only for noise estimates
+        **({"extra": extra} if extra else {}))
     t_load = time.time() - t0
     t0 = time.time()
     if args.load_model:
