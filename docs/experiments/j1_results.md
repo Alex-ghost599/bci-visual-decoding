@@ -82,6 +82,14 @@ train/validation intersection is zero.
 | Transductive Calibrated [TRANSDUCTIVE] | 63.50 / 87.30 | 61.20 / 86.70 |
 | Validation raw | 25.26 / 55.36 | 24.81 / 55.99 |
 | Validation calibrated (`ind_csls_50`) | 29.55 / 60.53 | 30.79 / 61.55 |
+| B0 raw reference | 25.15 / 56.50 | 25.90 / 56.70 (per-subject split) |
+| B0 inductive reference | 37.25 / 69.75 | 38.50 / 71.35 (per-subject split) |
+
+On split 2, J1 beats the B0 rerun by **+14.25 / +16.20** raw,
+**+12.35 / +10.05** inductive, and **+12.70 / +8.90** transductive. The B0
+rerun uses the original per-subject concept split rather than J1's shared
+split; its purpose is a split-difficulty reference, not an exact split-matched
+control.
 
 The calibrated test Top-1 changes by +0.05 across splits and Top-5 by -1.00;
 the inductive result is stable. Raw Top-1 drops by 2.35 and transductive Top-1

@@ -9,7 +9,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 
 | ID | Status | Question | Single change | Run / artifact | Decision |
 | --- | --- | --- | --- | --- | --- |
-| B0 | done | Reproduce ATM-S on THINGS-EEG2 with the course-compliant protocol | Baseline | `baseline-atms-all-1gpu-20261206T1010Z` | Reference: raw 25.15 / 56.50; inductive calibrated 37.25 / 69.75; transductive 47.20 / 75.30 |
+| B0 | done | Reproduce ATM-S on THINGS-EEG2 with the course-compliant protocol | Baseline | `baseline-atms-all-1gpu-20261206T1010Z`; `b0-split2-20261207` | Reference split 1: raw 25.15 / 56.50; inductive 37.25 / 69.75; transductive 47.20 / 75.30. Split 2: raw 25.90 / 56.70; inductive 38.50 / 71.35; transductive 48.50 / 77.80 |
 | E0 | done | How many test repetitions are needed? | Test repetition count only; frozen models | `exp-repetition-curve-20261206T1320Z` | Supporting efficiency result: 20 reps retain 92.6% Top-1 / 94.6% Top-5; 40 reps near saturation; per-subject range 10-80 |
 | E1 | rejected | Does aggregation in embedding or logit space beat waveform averaging? | Inference aggregation only; frozen models | `exp-aggregation-20261206T1340Z` | Exploratory test gain (+3.35 Top-1 at r=80) not promoted |
 | E1v | done | Does embedding aggregation beat waveform on held-out validation concepts? | Frozen selection checkpoints + 200 held-out concepts | `exp-aggregation-validation-20261206T1355Z` | Mixed: Top-1 20.55% vs 21.80%, Top-5 47.50% vs 46.45%; E1 remains rejected |
