@@ -37,7 +37,7 @@ class TrainContext:
     seed: int
 
 
-CFG = dict(batch=512, lr=3e-4, wd=0.01, warmup=0.05, alpha=0.99, recon=1.0, patch=25, ratio=0.5, clip=1.0)
+CFG = dict(groups=8, ctx_n=256, rank=8, inst_p=0.8, inst_eps=0.3, inst_gain=0.1, batch=512, lr=3e-4, wd=0.01, warmup=0.05, alpha=0.99, recon=1.0, patch=25, ratio=0.5, clip=1.0)
 
 
 def train(ctx: TrainContext):
@@ -50,6 +50,7 @@ def train(ctx: TrainContext):
     img = ctx.img_feat[torch.from_numpy(ctx.images)].to(dev)
     txt = ctx.txt_feat[torch.from_numpy(ctx.images // 10)].to(dev)
     model = AdaptATMS(num_channels=eeg.shape[3], seq_len=eeg.shape[4], d_model=eeg.shape[4]).to(dev)
+    model.hyper = HyperAdapter(eeg.shape[3], c["rank"]).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
     start = time.time()
     model.train()
@@ -59,8 +60,19 @@ def train(ctx: TrainContext):
         for g in opt.param_groups:
             g["lr"] = lr
         rows = torch.from_numpy(rng.randint(0, N, c["batch"])).to(dev)
-        subj = torch.from_numpy(rng.randint(0, S, c["batch"])).to(dev)
+        G, per = c["groups"], c["batch"] // c["groups"]
+        gsub = torch.from_numpy(rng.randint(0, S, G)).to(dev)
+        subj = gsub.repeat_interleave(per)
         x = random_rep_average(eeg[subj, rows], gen)
+        # one (possibly synthetic) instance per group: subject + instance-level spatial transform
+        M = instance_transforms(G, eeg.shape[3], c["inst_p"], c["inst_eps"], c["inst_gain"], dev)
+        ctx_rows = torch.from_numpy(rng.randint(0, N, (G, c["ctx_n"]))).to(dev)
+        ctx_reps = torch.from_numpy(rng.randint(0, eeg.shape[2], (G, c["ctx_n"]))).to(dev)
+        ctx_x = eeg[gsub[:, None], ctx_rows, ctx_reps].float()  # (G, n, C, T)
+        ctx_x = torch.einsum("gij,gnjt->gnit", M, ctx_x)
+        x = torch.einsum("bij,bjt->bit", M.repeat_interleave(per, 0), x)
+        w, b = model.hyper(ctx_x)  # (G, C, C), (G, C)
+        x = x + torch.einsum("bij,bjt->bit", w.repeat_interleave(per, 0), x) + b.repeat_interleave(per, 0)[:, :, None]
         emb = model.embed(x)
         loss = c["alpha"] * clip_loss(emb, img[rows], model.logit_scale) + (1 - c["alpha"]) * clip_loss(emb, txt[rows], model.logit_scale)
         if c["recon"] > 0:
@@ -75,6 +87,42 @@ def train(ctx: TrainContext):
     return model
 
 
+def instance_transforms(G, C, p, eps, gain_sd, dev):
+    on = (torch.rand(G, 1, 1, device=dev) < p).float()
+    A = torch.randn(G, C, C, device=dev) / math.sqrt(C)
+    e = torch.rand(G, 1, 1, device=dev) * eps * on
+    g = torch.exp(torch.randn(G, C, 1, device=dev) * gain_sd * on)
+    return g * (torch.eye(C, device=dev) + e * A)
+
+
+class HyperAdapter(torch.nn.Module):
+    """Context hypernetwork: the user's unlabelled trials -> spatial adapter (low rank + bias).
+
+    Reads the trace-normalised spatial covariance and channel means of the context and emits
+    W = U V^T, b. The output layer is zero-initialised, so it starts as the identity."""
+
+    def __init__(self, C: int, rank: int, hidden: int = 512):
+        super().__init__()
+        self.C, self.r = C, rank
+        self.iu = torch.triu_indices(C, C)
+        self.net = torch.nn.Sequential(torch.nn.Linear(self.iu.size(1) + C, hidden), torch.nn.GELU(),
+                                       torch.nn.Linear(hidden, hidden), torch.nn.GELU())
+        self.out = torch.nn.Linear(hidden, 2 * C * rank + C)
+        torch.nn.init.zeros_(self.out.weight); torch.nn.init.zeros_(self.out.bias)
+
+    def forward(self, ctx: torch.Tensor):  # (G, n, C, T)
+        x = ctx - ctx.mean(dim=3, keepdim=True)
+        cov = torch.einsum("gnct,gndt->gcd", x, x) / (x.size(1) * x.size(3))
+        cov = cov / (cov.diagonal(dim1=1, dim2=2).mean(1)[:, None, None] + 1e-8)
+        mean = ctx.mean(dim=(1, 3))
+        feat = torch.cat([cov[:, self.iu[0], self.iu[1]], mean / (mean.std(1, keepdim=True) + 1e-6)], 1)
+        o = self.out(self.net(feat))
+        C, r = self.C, self.r
+        U = o[:, : C * r].view(-1, C, r)
+        V = o[:, C * r : 2 * C * r].view(-1, C, r)
+        return U @ V.transpose(1, 2), o[:, 2 * C * r :] * 0.0  # bias disabled: data are baseline-corrected
+
+
 class Predictor:
     def __init__(self, model, w=None, b=None):
         self.model, self.w, self.b = model, w, b
@@ -86,12 +134,14 @@ class Predictor:
 
 
 def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
+    with torch.no_grad():
+        w0, b0 = model.hyper(unlabeled[None].to(device))
+    w0, b0 = w0[0], b0[0]
     if calib is None:
-        return Predictor(model)
+        return Predictor(model, w0, b0)
     x, f = calib[0].to(device), calib[1].to(device)
-    C = x.size(1)
-    w = torch.zeros(C, C, device=device, requires_grad=True)
-    b = torch.zeros(C, device=device, requires_grad=True)
+    w = w0.clone().requires_grad_(True)
+    b = b0.clone().requires_grad_(True)
     for p in model.parameters():
         p.requires_grad_(False)
     opt = torch.optim.SGD([w, b], lr=0.1)
