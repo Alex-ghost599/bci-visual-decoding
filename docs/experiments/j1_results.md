@@ -104,6 +104,31 @@ T2e2's training-time 10-fold mean (25.21 / 53.97): +0.05 Top-1, +1.39 Top-5.
 The stronger evidence is the calibrated validation (+4.57 / +6.45) and the
 independent test set (+3.90 / +3.20 raw; +3.00 / +2.85 calibrated).
 
+## Failure analysis
+
+The J1 split-1 final models were re-scored on the official test set
+(`runs/j1-full-cal/failure_analysis.json`, 2,000 subject-image pairs):
+
+- Top-1 correct: 850 / 2,000 (42.50%)
+- Top-5 correct: 1,497 / 2,000 (74.85%)
+- Top-5 failures: 503
+- Near misses (rank 2--5): 647
+
+The most frequent all-subject Top-5 failures were concepts such as
+`00130_paperweight`, `00020_bottle_opener`, `00070_eel`, `00122_okra`,
+`00097_hummingbird`, and `00149_recorder` (10 failures each across the ten
+subjects). Examples of gross errors include banana predicted as table (rank 13),
+baseball bat predicted as glove (rank 21), and basil predicted as glove (rank
+16). The pattern is consistent with fine-grained object/scene confusion rather
+than a label-order failure; the full per-pair list is in the JSON artifact.
+
+## Time cost
+
+On one A100-class worker, the full J1 training and final evaluation took roughly
+45 minutes in `j1-full-20261207`; the three-column calibration evaluation took
+roughly 15 minutes. DINOv2 feature extraction over 16,740 images took about 5
+minutes; three-level blurred CLIP extraction took about 8 minutes.
+
 ## Decision
 
 J1 is promoted as the new best full-10 result. T2e2 remains the best
