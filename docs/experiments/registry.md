@@ -28,7 +28,7 @@ Status vocabulary: `planned`, `running`, `done`, `promoted`, `rejected`,
 | T2 | component | Fix subject-token/channel truncation in T1d | one slice fix | `t2e2-full-20261207`; `step1-t2e2-v2c` | Raw 38.60 / 71.65; inductive 47.80 / 79.55; best single-subject recipe; superseded by J1 |
 | M1 | negative | Lightweight EEGProject encoder | architecture only | `m1-linear-sub08`, `m1-conv-sub08` | Sub-08 38.00/72.00 and 31.00/71.00; below T2 |
 | M2 | negative | Shared semantic projection | image projection head | `m2-ssp-sub08` | Val 25.50/55.60, Test 50.00/81.50; below T2e2 validation; rejected |
-| J1 | promoted | Joint 10-subject pretraining + fine-tuning with shared split | joint training + subject adapters | `j1-full-20261207`; `j1-full-cal` | Selection val 25.26 / 55.36; test raw 42.50 / 74.85; inductive 50.80 / 82.40; transductive 63.50 / 87.30; shared split audit passes; new best |
+| J1 | promoted | Joint 10-subject pretraining + fine-tuning with shared split | joint training + subject adapters | `j1-full-20261207`; `j1-full-cal`; `j1-split2-20261207`; `j1-split2-cal` | Split 1 selection val 25.26 / 55.36; test raw 42.50 / 74.85; inductive 50.80 / 82.40; transductive 63.50 / 87.30. Split 2 (seed 20261207) inductive 50.85 / 81.40. Shared split audit passes; new best, stable across two concept splits |
 
 ## Promotion rule
 

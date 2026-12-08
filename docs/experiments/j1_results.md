@@ -68,6 +68,27 @@ subject; the transductive column selected `trans_dual_0.5_3` or
 Pairing shuffle control after calibration: inductive **0.50 / 2.15**, transductive
 **0.65 / 2.15**; both are near the 0.50 / 2.50 chance level.
 
+## Second split robustness (seed 20261207)
+
+The same J1 architecture and recipe were rerun from scratch with
+`protocol.seed = 20261207` and `shared_split = true`. The split has 1,454
+training and 200 validation concepts; the ten subjects share both arrays and the
+train/validation intersection is zero.
+
+| Column | Split 20261205 | Split 20261207 |
+| --- | ---: | ---: |
+| Inductive Raw | 42.50 / 74.85 | 40.15 / 72.90 |
+| Inductive Calibrated | 50.80 / 82.40 | 50.85 / 81.40 |
+| Transductive Calibrated [TRANSDUCTIVE] | 63.50 / 87.30 | 61.20 / 86.70 |
+| Validation raw | 25.26 / 55.36 | 24.81 / 55.99 |
+| Validation calibrated (`ind_csls_50`) | 29.55 / 60.53 | 30.79 / 61.55 |
+
+The calibrated test Top-1 changes by +0.05 across splits and Top-5 by -1.00;
+the inductive result is stable. Raw Top-1 drops by 2.35 and transductive Top-1
+by 2.30 on the second split. Both splits still beat the B0 reference by a wide
+margin. Pairing shuffle on split 2 is 0.45 / 2.30 inductive and 0.55 / 2.25
+transductive.
+
 ## Comparison with T2e2
 
 | Metric | T2e2 | J1 | J1 - T2e2 |
@@ -88,10 +109,10 @@ independent test set (+3.90 / +3.20 raw; +3.00 / +2.85 calibrated).
 J1 is promoted as the new best full-10 result. T2e2 remains the best
 single-subject recipe and the backbone of J1.
 
-Caveat: J1 has one seed for the final joint/fine-tune schedule. The shared
-split and zero-overlap checks are enforced, but a second-seed robustness run
-has not been executed. The claim is therefore "best observed under the fixed
-protocol", not "seed-invariant".
+The two-split rerun changes the split seed, not the training seed; both runs use
+the same initialization and training seed. The claim is therefore "stable across
+two concept splits under the fixed training seed", not a multi-seed training
+variance estimate.
 
 Artifacts: `runs/j1-full-20261207/`, `runs/j1-full-cal/`,
 `configs/experiments/j1_shared_joint.json`, `src/bci/train_joint.py`.

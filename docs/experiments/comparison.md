@@ -11,6 +11,7 @@ exact-image 200-way protocol with a leave-one-fold-out reference.
 | E2 repetition-consistent (strict rerun) | yes | 17.96 / 43.09 | 23.50 / 61.50 | 29.50 / 66.00 | 39.00 / 70.00 | Superseded |
 | **T2e2 (T1d + token fix)** | yes | 22.66 / 50.26 | 38.60 / 71.65 | 47.80 / 79.55 | 58.95 / 85.10 | Best single-subject recipe; superseded by J1 |
 | **J1 shared joint + subject adapters** | yes | **25.26 / 55.36** | **42.50 / 74.85** | **50.80 / 82.40** | **63.50 / 87.30** | **Selected (new best)** |
+| J1 second split (seed 20261207) | yes | 24.81 / 55.99 | 40.15 / 72.90 | 50.85 / 81.40 | 61.20 / 86.70 | Stable calibrated result |
 | E5 CSLS on B0 | yes | — | — | — | 36.35 / 68.95 | Transductive component only |
 | M1 EEGProject linear | sub-08 only | 25.05 / 55.40 | 38.00 / 72.00 | — | — | Rejected |
 | M1 EEGProject conv | sub-08 only | 22.75 / 53.50 | 31.00 / 71.00 | — | — | Rejected |
