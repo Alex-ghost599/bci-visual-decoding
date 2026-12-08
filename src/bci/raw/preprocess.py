@@ -31,7 +31,7 @@ Output under ``OUT/<variant>/sub-XX/``::
                      subject), sequence (index within session and partition),
                      position (0-based place in its RSVP sequence), onset_s (seconds
                      from the start of the partition's recording)
-    meta.json        channels, CapTrak positions and impedances per session, times,
+    meta.json        channels (release order), CapTrak positions and impedances per session, times,
                      filter settings, counts
     done.json        written last; its presence marks the subject complete
 
@@ -62,6 +62,15 @@ DECIM = 4
 CATCH = 99999
 SEQ_GAP_S = 0.35  # SOA is 200 ms; a longer gap starts a new RSVP sequence
 SESSIONS = (1, 2, 3, 4)
+# Channel order of the published preprocessed release (and the ATM mirror). The raw files
+# store channels in acquisition order; outputs are reordered to this order.
+RELEASE_CHANNELS = (
+    "Fp1", "Fp2", "AF7", "AF3", "AFz", "AF4", "AF8", "F7", "F5", "F3", "F1", "F2", "F4",
+    "F6", "F8", "FT9", "FT7", "FC5", "FC3", "FC1", "FCz", "FC2", "FC4", "FC6", "FT8",
+    "FT10", "T7", "C5", "C3", "C1", "Cz", "C2", "C4", "C6", "T8", "TP9", "TP7", "CP5",
+    "CP3", "CP1", "CPz", "CP2", "CP4", "CP6", "TP8", "TP10", "P7", "P5", "P3", "P1",
+    "Pz", "P2", "P4", "P6", "P8", "PO7", "PO3", "POz", "PO4", "PO8", "O1", "Oz", "O2",
+)
 PARTITIONS = ("training", "test")
 
 
@@ -193,8 +202,10 @@ def assemble(sub: str, raw_root: Path, bids_root: Path, out_root: Path, parts_ro
     from bci.compact_eeg import safe_load_record
 
     first = safe_load_record(raw_file(raw_root, sub, 1, "test"))
-    names = [n for n, t in zip(first["ch_names"], first["ch_types"]) if t == "eeg"]
+    raw_names = [n for n, t in zip(first["ch_names"], first["ch_types"]) if t == "eeg"]
     del first
+    names = list(RELEASE_CHANNELS) if sorted(raw_names) == sorted(RELEASE_CHANNELS) else raw_names
+    ch_order = np.array([raw_names.index(n) for n in names])
     cols = {k: [] for k in ("session", "partition", "image", "sequence", "position", "onset_s")}
     order = [(ses, p) for ses in SESSIONS for p in PARTITIONS]
     counts = {}
@@ -228,7 +239,7 @@ def assemble(sub: str, raw_root: Path, bids_root: Path, out_root: Path, parts_ro
         arr = np.lib.format.open_memmap(tmp, mode="w+", dtype=np.float16, shape=(n_total, len(names), 300))
         i = 0
         for ses in SESSIONS:
-            chunks = [np.load(parts_root / sub / f"ses-{ses:02d}_{p}" / f"{variant.name}_f16.npy")
+            chunks = [np.load(parts_root / sub / f"ses-{ses:02d}_{p}" / f"{variant.name}_f16.npy")[:, ch_order]
                       for p in PARTITIONS]
             if variant.mvnn:
                 xs = np.concatenate(chunks).astype(np.float32)
