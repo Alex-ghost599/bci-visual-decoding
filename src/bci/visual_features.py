@@ -26,6 +26,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sample", type=int, default=0)
     parser.add_argument("--blur-sigmas", default="1.5,4.0,8.0")
     parser.add_argument("--official", default=None, help="official feature .pt for cosine audit")
+    parser.add_argument("--preprocess", choices=["val", "train"], default="val")
     return parser.parse_args()
 
 
@@ -74,17 +75,17 @@ def build_paths(root: Path, split: str) -> tuple[list[Path], list[str]]:
     return paths, names
 
 
-def load_clip(weights: Path, device: torch.device):
+def load_clip(weights: Path, device: torch.device, preprocess: str = "val"):
     import open_clip
 
-    model, _, preprocess = open_clip.create_model_and_transforms(
+    model, preprocess_train, preprocess_val = open_clip.create_model_and_transforms(
         "ViT-H-14",
         pretrained=str(weights),
         precision="fp32",
         device=device,
     )
     model.eval()
-    return model, preprocess
+    return model, (preprocess_train if preprocess == "train" else preprocess_val)
 
 
 def load_dinov2(weights: Path, device: torch.device):
@@ -120,7 +121,7 @@ def main() -> int:
     device = torch.device(args.device if args.device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu"))
     weights = Path(args.weights)
     if args.teacher in {"clip", "clip_blur"}:
-        model, transform = load_clip(weights, device)
+        model, transform = load_clip(weights, device, args.preprocess)
     else:
         model, transform, data_config = load_dinov2(weights, device)
     dataset = ImageList(paths, transform, blurs or None)
