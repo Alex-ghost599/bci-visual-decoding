@@ -162,7 +162,7 @@ class EEGDataset(Dataset):
             eeg = eeg * keep[:, None]
         if self.noise_std > 0:
             eeg = eeg + torch.randn_like(eeg) * self.noise_std
-        return eeg.float(), self.image_features[image], self.text_features[text], image
+        return eeg.float(), _image_target(self.image_features, image, self.rng), self.text_features[text], image
 
 
 def build_training_dataset(
@@ -201,6 +201,13 @@ def build_training_dataset(
         channel_dropout=channel_dropout,
         noise_std=noise_std,
     )
+
+
+def _image_target(image_features: torch.Tensor, image: int, rng: np.random.RandomState):
+    if image_features.dim() == 3:
+        choice = int(rng.randint(0, image_features.size(1)))
+        return image_features[image, choice]
+    return image_features[image]
 
 
 class ImageDataset(Dataset):
@@ -244,7 +251,7 @@ class ImageDataset(Dataset):
             eeg = eeg * keep[:, None]
         if self.noise_std > 0:
             eeg = eeg + torch.randn_like(eeg) * self.noise_std
-        return eeg.float(), self.image_features[image], self.text_features[text], image
+        return eeg.float(), _image_target(self.image_features, image, self.rng), self.text_features[text], image
 
 
 class ImageBatchSampler:
@@ -402,7 +409,7 @@ class JointDataset(Dataset):
             eeg = eeg * keep[:, None]
         if self.noise_std > 0:
             eeg = eeg + torch.randn_like(eeg) * self.noise_std
-        return eeg, self.image_features[image], self.text_features[text], image, subject
+        return eeg, _image_target(self.image_features, image, self.rng), self.text_features[text], image, subject
 
 
 class JointBatchSampler:

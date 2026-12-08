@@ -31,7 +31,7 @@ from bci.data import (
 )
 from bci.metrics import retrieval_metrics
 from bci.model import ClipLoss
-from bci.train import build_model, make_scheduler, set_seed, train_one_epoch
+from bci.train import build_model, load_target_features, load_val_features, make_scheduler, set_seed, train_one_epoch
 
 
 def parse_args() -> argparse.Namespace:
@@ -104,11 +104,11 @@ def evaluate_subject(model, data, features, val_concepts, subject_id, config, de
     }
 
 
-def evaluate_all(model, subject_data, features, val_concepts, device, config):
+def evaluate_all(model, subject_data, val_features, val_concepts, device, config):
     results = {}
     for subject, data in subject_data.items():
         results[subject] = evaluate_subject(
-            model, data, features, val_concepts, subject_index(subject), config, device
+            model, data, val_features, val_concepts, subject_index(subject), config, device
         )
     mean1 = float(np.mean([v["top1"] for v in results.values()]))
     mean5 = float(np.mean([v["top5"] for v in results.values()]))
@@ -173,8 +173,13 @@ def main() -> int:
         subject_data_np[subject] = data
         data_list.append(torch.from_numpy(data.reshape(-1, data.shape[2], data.shape[3]).astype(np.float16)))
         if features is None:
-            features, text_features = load_features(train_features_path)
-            test_features = load_features(test_features_path)[0]
+            features, text_features = load_target_features(
+                config, "train", train_features_path, data.shape[0] // 10
+            )
+            val_features = load_val_features(
+                config, train_features_path, data.shape[0] // 10
+            )
+            test_features = load_target_features(config, "test", test_features_path, 200)[0]
         test_paths[subject] = (test_path, test_features_path)
         print(f"loaded {subject}: {data.shape}", flush=True)
 
@@ -219,7 +224,7 @@ def main() -> int:
         if scheduler is not None:
             scheduler.step()
         val = evaluate_all(
-            joint_model, subject_data_np, features, split.val_concepts, device, config
+            joint_model, subject_data_np, val_features, split.val_concepts, device, config
         )
         joint_history.append({"epoch": epoch, "loss": loss, **{k: val[k] for k in ("top1", "top5")}})
         print(
@@ -265,7 +270,7 @@ def main() -> int:
         optimizer = torch.optim.AdamW(model.parameters(), lr=ft_lr, weight_decay=float(config["train"]["weight_decay"]))
         scheduler = make_scheduler(optimizer, config, ft_epochs)
         baseline = evaluate_subject(
-            model, data, features, split.val_concepts, subject_index(subject), config, device
+            model, data, val_features, split.val_concepts, subject_index(subject), config, device
         )
         best = {"epoch": 0, "top1": baseline["top1"], "top5": baseline["top5"], "state": None}
         patience = 0
@@ -274,7 +279,7 @@ def main() -> int:
             if scheduler is not None:
                 scheduler.step()
             val = evaluate_subject(
-                model, data, features, split.val_concepts, subject_index(subject), config, device
+                model, data, val_features, split.val_concepts, subject_index(subject), config, device
             )
             print(
                 f"[{subject}] FT epoch={epoch} loss={loss:.4f} val_top1={val['top1']:.4f} val_top5={val['top5']:.4f}",

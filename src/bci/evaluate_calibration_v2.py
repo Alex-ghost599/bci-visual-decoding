@@ -203,8 +203,19 @@ def main() -> int:
     with open(baseline_run / "manifest.txt", encoding="utf-8") as handle:
         baseline_manifest = handle.read()
     data_root = bci_root / "data" / baseline_config["data_subdir"]
-    train_features, _ = load_features(data_root / "ViT-H-14_features_train.pt")
-    test_features, _ = load_features(data_root / "ViT-H-14_features_test.pt")
+    def load_visual(path: Path):
+        if path.exists():
+            return torch.load(path, map_location="cpu", weights_only=False)["img_features"].float()
+        return load_features(path)[0]
+
+    train_features_path = baseline_config["train"].get("val_image_features")
+    test_features_path = baseline_config["train"].get("image_features_test")
+    train_features = load_visual(
+        (Path(train_features_path) if Path(train_features_path).is_absolute() else Path(os.environ["BCI_ROOT"]) / train_features_path) if train_features_path else data_root / "ViT-H-14_features_train.pt"
+    )
+    test_features = load_visual(
+        (Path(test_features_path) if Path(test_features_path).is_absolute() else Path(os.environ["BCI_ROOT"]) / test_features_path) if test_features_path else data_root / "ViT-H-14_features_test.pt"
+    )
 
     inductive_methods = ["ind_raw", "ind_l2", "ind_center"]
     inductive_methods += [f"ind_zca_{lam}" for lam in (0.001, 0.01, 0.1, 1.0, 10.0)]

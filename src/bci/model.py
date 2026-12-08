@@ -202,6 +202,7 @@ class ATMS(nn.Module):
         layers: int = 1,
         strip_subject_token: bool = False,
         subject_adapter: bool = False,
+        image_dim: int = 1024,
     ) -> None:
         super().__init__()
         self.num_channels = num_channels
@@ -219,6 +220,10 @@ class ATMS(nn.Module):
         self.encoder = Encoder(d_model, n_heads, d_ff, dropout, layers)
         self.enc_eeg = EncEeg(num_channels=num_channels)
         self.proj_eeg = ProjEeg()
+        self.image_dim = int(image_dim)
+        self.image_head = None
+        if self.image_dim != 1024:
+            self.image_head = nn.Linear(1024, self.image_dim)
         self.logit_scale = nn.Parameter(torch.ones([]) * math.log(1 / 0.07))
 
     def forward(self, x: torch.Tensor, subject_ids: torch.Tensor) -> torch.Tensor:
@@ -235,8 +240,10 @@ class ATMS(nn.Module):
             x = x[:, 1 : 1 + self.num_channels, :]
         else:
             x = x[:, : self.num_channels, :]
-        x = self.enc_eeg(x)
-        return self.proj_eeg(x)
+        x = self.proj_eeg(self.enc_eeg(x))
+        if self.image_head is not None:
+            x = self.image_head(x)
+        return x
 
 
 class ClipLoss(nn.Module):

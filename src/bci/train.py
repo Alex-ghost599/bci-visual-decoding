@@ -100,6 +100,7 @@ def build_model(config: dict):
         layers=model_config["layers"],
         strip_subject_token=bool(model_config.get("strip_subject_token", False)),
         subject_adapter=bool(model_config.get("subject_adapter", False)),
+        image_dim=int(model_config.get("image_dim", 1024)),
     )
 
 
@@ -152,8 +153,11 @@ def train_one_epoch(
             image_ids=image_ids.to(device) if multi_positive else None,
             normalize=normalize,
         )
-        text_loss = loss_fn(embeddings, text_features, scale, normalize=normalize)
-        loss = alpha * image_loss + (1.0 - alpha) * text_loss
+        if bool(config["train"].get("visual_only", False)):
+            loss = image_loss
+        else:
+            text_loss = loss_fn(embeddings, text_features, scale, normalize=normalize)
+            loss = alpha * image_loss + (1.0 - alpha) * text_loss
         if aux_mse > 0:
             eeg_n = torch.nn.functional.normalize(embeddings, dim=1)
             img_n = torch.nn.functional.normalize(image_features, dim=1)
@@ -287,6 +291,33 @@ def build_loader(
     return make_loader(dataset, batch_size)
 
 
+def resolve_feature_path(value: str) -> Path:
+    path = Path(value)
+    if not path.is_absolute():
+        path = Path(os.environ.get("BCI_ROOT", ".")) / path
+    return path
+
+
+def load_target_features(config: dict, role: str, official_path: Path, n_concepts: int):
+    custom = config["train"].get(f"image_features_{role}")
+    if custom:
+        payload = torch.load(resolve_feature_path(custom), map_location="cpu", weights_only=False)
+        image_features = payload["img_features"].float()
+        text_features = payload.get("text_features")
+        if text_features is None:
+            text_features = torch.zeros((n_concepts, 1024), dtype=torch.float32)
+        return image_features, text_features.float()
+    return load_features(official_path)
+
+
+def load_val_features(config: dict, official_path: Path, n_concepts: int):
+    custom = config["train"].get("val_image_features")
+    if custom:
+        payload = torch.load(resolve_feature_path(custom), map_location="cpu", weights_only=False)
+        return payload["img_features"].float()
+    return load_features(official_path)[0]
+
+
 def run_selection(
     subject: str,
     config: dict,
@@ -308,7 +339,9 @@ def run_selection(
     data, channels = select_channels(data, channels, config.get("channels"))
     if data.shape[2] != config["model"]["num_channels"]:
         raise ValueError(f"Unexpected channel count for {subject}: {data.shape}")
-    image_features, text_features = load_features(train_features_path)
+    image_features, text_features = load_target_features(
+        config, "train", train_features_path, data.shape[0] // 10
+    )
     if image_features.shape[0] != data.shape[0]:
         raise ValueError(f"Image features do not align with training images: {image_features.shape}")
     print(
@@ -333,16 +366,19 @@ def run_selection(
         channel_dropout=float(config["train"].get("channel_dropout", 0.0)),
         noise_std=float(config["train"].get("noise_std", 0.0)),
     )
+    val_features = load_val_features(
+        config, train_features_path, data.shape[0] // 10
+    )
     n_folds = int(config["protocol"].get("validation_folds", 1))
     if n_folds > 1:
         val_folds = build_validation_folds(
-            data, image_features, split.val_concepts, n_folds=n_folds
+            data, val_features, split.val_concepts, n_folds=n_folds
         )
     else:
         val_folds = [
             build_validation(
                 data,
-                image_features,
+                val_features,
                 split.val_concepts,
                 gallery_image=int(config["protocol"]["val_gallery_image"]),
                 query_images=[int(value) for value in config["protocol"]["val_query_images"]],
@@ -482,7 +518,9 @@ def run_final(
     data, times, channels = load_eeg(train_path)
     data = mask_time_window(data, times, config.get("time_window"))
     data, channels = select_channels(data, channels, config.get("channels"))
-    image_features, text_features = load_features(train_features_path)
+    image_features, text_features = load_target_features(
+        config, "train", train_features_path, data.shape[0] // 10
+    )
     image_projector = build_projector(config, device)
     all_concepts = np.arange(data.shape[0] // 10)
     train_dataset = build_training_dataset(
@@ -522,7 +560,9 @@ def run_final(
     test_data, test_times, test_channels = load_eeg(test_path)
     test_data = mask_time_window(test_data, test_times, config.get("time_window"))
     test_data, _ = select_channels(test_data, test_channels, config.get("channels"))
-    test_image_features, _ = load_features(test_features_path)
+    test_image_features, _ = load_target_features(
+        config, "test", test_features_path, test_data.shape[0] if 'test_data' in locals() else 200
+    )
     if image_projector is not None:
         with torch.no_grad():
             test_image_features = image_projector(test_image_features.to(device)).cpu()
