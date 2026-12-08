@@ -46,6 +46,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=int(os.environ.get("TRAIN_STEPS", 9000)))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--save-model", default=None, help="torch.save the trained model here")
+    ap.add_argument("--load-model", default=None,
+                    help="skip training and load this model; only valid when train() is unchanged")
     args = ap.parse_args()
     torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))
     root = Path(os.environ.get("BCI_COMPACT_ROOT", "/workspace/data/bci/things-eeg2-atm/compact"))
@@ -63,7 +66,12 @@ def main() -> int:
         seed=SEED + int(os.environ.get("AR_TRAIN_SEED_OFFSET", 0)))  # offset only for noise estimates
     t_load = time.time() - t0
     t0 = time.time()
-    model = method.train(ctx)
+    if args.load_model:
+        model = torch.load(args.load_model, map_location=device, weights_only=False)
+    else:
+        model = method.train(ctx)
+    if args.save_model:
+        torch.save(model, args.save_model)
     t_train = time.time() - t0
 
     rng = np.random.RandomState(SEED + 1)
