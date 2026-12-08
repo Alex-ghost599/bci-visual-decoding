@@ -48,3 +48,5 @@ same images; THINGS-EEG1: 50 users, different images).
 | 20 | 1c2b8c7 | 5.38 | 5.20 | 5.55 | discard | V: hypernetwork also emits per-user FiLM on encoder tokens (best zero-label 5.20, worse calibration) |
 | 17r | c16158c | 5.61 | 5.05 | 6.17 | replicate | Z + CSLS replicate: best = **5.60** mean of 2 (baseline 5.00) |
 | 21 | (this) | **5.79** (vs 5.61 same model) | 5.18 | 6.40 | **keep** | Eval-only sweep on the best model (`scripts/ar_eval_sweep.py`): CSLS k 10->50 (+0.13 zero), calibration lr 0.1->0.05 x 50 SGD steps (300 trials overfit fast: 150 steps or lr 0.3 are worse). Grid: k {5,10,20,50}; steps {20,50,150} x lr {0.02,0.05,0.1,0.3} |
+| 22 | 750c0fb | 5.79 | 5.30 | 6.28 | near-miss (replicate pending) | ZU: EMA weights on Z + CSLS (old eval settings); EMA +0.05 on K, +0.19 here |
+| 23 | af7c3a1 | 4.98 | 4.67 | 5.28 | discard | Zr: hypernetwork rank 32 |
