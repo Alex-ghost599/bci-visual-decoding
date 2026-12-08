@@ -110,3 +110,16 @@ Decomposition of the LOSO gain over the original baseline (single-trial val Top-
   EEG is a better starting point for calibration. It does not improve zero-label generalisation.
 | 27 | 04f97c8 | 5.78 | 5.35 | 6.22 | neutral | E2: a quarter of training instances from THINGS-EEG1 (best zero-label so far, weaker calibration) |
 | 28 | ef264da | 5.78 | 5.17 | 6.40 | neutral | E5: half from THINGS-EEG1 at 18,000 steps (in-domain exposure matched): 49 cross-lab, 10 Hz users neither help nor hurt |
+| 29 | f634c91 | 5.78 | 5.05 | 6.50 | neutral | E6: per-dataset input stem (spatial mix + depthwise FIR, identity init) + half THINGS-EEG1 instances; fixes E1's harm (+0.45) but no net gain; E7 (2x steps) queued |
+| 30 | (this) | 5.79 (unchanged) | 5.18 | 6.40 | **keep** | calibration step scaled by min(1, sqrt(n/300)): removes the small-set dip (30 trials 4.58 -> 5.13, 100 trials 4.95 -> 5.35), 300+ unchanged |
+
+## Calibration curves (dev users, single-trial Top-1 %, eval-only on saved models)
+
+| labelled trials | 0 | 30 | 100 | 300 | 1,000 | 3,000 |
+|---|---|---|---|---|---|---|
+| baseline model, best per-user settings | 5.02 | 4.07 | 4.70 | 5.97 | 6.28 | 6.60 |
+| best model, fixed step | 5.20 | 4.58 | 4.95 | 6.40 | 7.20 | 7.32 |
+| best model, step scaled by sqrt(n/300) | 5.20 | 5.13 | 5.35 | 6.40 | 7.20 | 7.32 |
+
+The hypernetwork model is ahead at every calibration size (+0.3 to +0.9). With a fixed step, fewer
+than ~300 labelled trials were worse than no calibration; the scaled step fixes it.

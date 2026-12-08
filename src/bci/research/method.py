@@ -126,7 +126,7 @@ class HyperAdapter(torch.nn.Module):
         return U @ V.transpose(1, 2), o[:, 2 * C * r :] * 0.0  # bias disabled: data are baseline-corrected
 
 
-EVAL = dict(cal_steps=50, cal_lr=0.05, csls_k=50)  # per-user adaptation settings
+EVAL = dict(cal_steps=50, cal_lr=0.05, csls_k=50, cal_ref_n=300)  # per-user settings; calibration lr x min(1, sqrt(n / cal_ref_n))
 
 
 class Predictor:
@@ -159,7 +159,8 @@ def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
     b = b0.clone().requires_grad_(True)
     for p in model.parameters():
         p.requires_grad_(False)
-    opt = torch.optim.SGD([w, b], lr=EVAL["cal_lr"])
+    lr = EVAL["cal_lr"] * (min(1.0, (x.size(0) / EVAL["cal_ref_n"]) ** 0.5) if EVAL["cal_ref_n"] else 1.0)
+    opt = torch.optim.SGD([w, b], lr=lr)  # small calibration sets overfit: shrink the step
     g = torch.Generator().manual_seed(0)
     for _ in range(EVAL["cal_steps"]):
         idx = torch.randperm(x.size(0), generator=g)[:256].to(device)
