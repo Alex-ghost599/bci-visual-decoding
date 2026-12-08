@@ -17,6 +17,8 @@ while true; do
     [ -f "$OUT/$tag.json" ] && continue
     [ -f "$OUT/.running/$tag" ] && kill -0 "$(cut -d' ' -f1 "$OUT/.running/$tag")" 2>/dev/null && continue
     grep -q Traceback "$OUT/$tag.log" 2>/dev/null && continue
+    # evaluation-only jobs wait for the model they load
+    if [[ " $args " =~ \ --load-model\ ([^ ]+) ]] && [ ! -f "${BASH_REMATCH[1]}" ]; then continue; fi
     for g in $GPUS; do
       n=0
       for f in "$OUT"/.running/*; do
