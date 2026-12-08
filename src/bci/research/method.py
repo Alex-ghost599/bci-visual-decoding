@@ -126,13 +126,22 @@ class HyperAdapter(torch.nn.Module):
 
 
 class Predictor:
-    def __init__(self, model, w=None, b=None):
-        self.model, self.w, self.b = model, w, b
+    """Cosine scores with inductive CSLS: each gallery item's hubness is its mean similarity to its
+    k nearest embeddings of the user's unlabelled trials (label-free)."""
+
+    def __init__(self, model, unlabeled, device, w=None, b=None, k=10):
+        self.model, self.w, self.b, self.k = model, w, b, k
+        with torch.no_grad():
+            self.pool = torch.cat([self._emb(u.to(device)) for u in unlabeled.split(1000)])
+
+    def _emb(self, x):
+        return F.normalize(self.model.embed(apply_adapter(x, self.w, self.b)), dim=1)
 
     @torch.no_grad()
     def scores(self, q: torch.Tensor, gallery: torch.Tensor) -> torch.Tensor:
-        e = F.normalize(self.model.embed(apply_adapter(q, self.w, self.b)), dim=1)
-        return e @ F.normalize(gallery, dim=1).t()
+        g = F.normalize(gallery, dim=1)
+        hub = (g @ self.pool.t()).topk(self.k, dim=1).values.mean(1)
+        return 2 * self._emb(q) @ g.t() - hub[None, :]
 
 
 def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
@@ -140,7 +149,7 @@ def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
         w0, b0 = model.hyper(unlabeled[None].to(device))
     w0, b0 = w0[0], b0[0]
     if calib is None:
-        return Predictor(model, w0, b0)
+        return Predictor(model, unlabeled, device, w0, b0)
     x, f = calib[0].to(device), calib[1].to(device)
     w = w0.clone().requires_grad_(True)
     b = b0.clone().requires_grad_(True)
@@ -156,4 +165,4 @@ def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
         opt.step()
     for p in model.parameters():
         p.requires_grad_(True)
-    return Predictor(model, w.detach(), b.detach())
+    return Predictor(model, unlabeled, device, w.detach(), b.detach())
