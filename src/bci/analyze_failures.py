@@ -27,9 +27,13 @@ def main() -> int:
     run = Path(args.run)
     if not run.is_absolute():
         run = root / "runs" / run
-    test_features = torch.load(
-        resolve_feature_path(config["train"]["image_features_test"]), map_location="cpu", weights_only=False
-    )["img_features"].float()
+    custom_test = config["train"].get("image_features_test")
+    test_features_path = (
+        resolve_feature_path(custom_test)
+        if custom_test
+        else root / "data" / config["data_subdir"] / "ViT-H-14_features_test.pt"
+    )
+    test_features = torch.load(test_features_path, map_location="cpu", weights_only=False)["img_features"].float()
     metadata = np.load(
         root / "data" / config["data_subdir"] / "images" / "image_metadata.npy", allow_pickle=True
     ).item()
