@@ -1,0 +1,104 @@
+"""Autoresearch harness: new-user, single-trial EEG->image retrieval (THINGS-EEG2).
+
+READ-ONLY during the autoresearch loop; edits need a separate ``harness:`` commit.
+
+Protocol (deployment-realistic headline):
+- Training data: sub-01..07, training concepts only (labels + image features).
+- Dev users: sub-08..10, never seen in training. For each dev user the method may use
+  * ``unlabeled``: 4,000 single trials of training concepts, **no stimulus ids** (zero-label);
+  * ``calib``: 300 labelled single trials (~1 minute of 5 Hz RSVP) of training concepts
+    with their image features (one-minute calibration).
+- Queries: single viewings of the 200 validation concepts (10 image folds x 200, one
+  viewing each), 200-way retrieval against those images' features. Never available to
+  the method before scoring.
+- metric = mean over dev users of 0.5 * (Top-1 zero-label + Top-1 one-minute calibration), in %.
+- Test images and sub-08..10's validation-concept trials are never seen by the method;
+  the full 10-fold LOSO + test set is reserved for confirming final results.
+
+Usage: CUDA_VISIBLE_DEVICES=1 python scripts/benchmark.py [--minutes 10] [--out results.json]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+import numpy as np
+import torch
+
+from bci.adapt.data import concept_split, images_of, load_features, load_subject
+from bci.research import method
+
+TRAIN = [f"sub-{i:02d}" for i in range(1, 8)]
+DEV = ["sub-08", "sub-09", "sub-10"]
+SPLIT_SEED, N_VAL, SEED = 20261205, 200, 20261208
+N_UNLABELED, N_CALIB = 4000, 300
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--minutes", type=float, default=float(os.environ.get("TRAIN_MINUTES", 10)))
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))
+    root = Path(os.environ.get("BCI_COMPACT_ROOT", "/workspace/data/bci/things-eeg2-atm/compact"))
+    device = torch.device("cuda")
+    torch.manual_seed(SEED); np.random.seed(SEED)
+
+    feats = load_features(root)
+    train_concepts, val_concepts = concept_split(SPLIT_SEED, N_VAL)
+    train_images = images_of(train_concepts)
+    t0 = time.time()
+    train_data = {s: load_subject(root, s).train[torch.from_numpy(train_images)] for s in TRAIN}
+    ctx = method.TrainContext(
+        subjects=TRAIN, eeg=train_data, images=train_images, img_feat=feats.train_img,
+        txt_feat=feats.train_txt, minutes=args.minutes, device=device, seed=SEED)
+    t_load = time.time() - t0
+    t0 = time.time()
+    model = method.train(ctx)
+    t_train = time.time() - t0
+
+    rng = np.random.RandomState(SEED + 1)
+    out = {"per_user": {}}
+    for s in DEV:
+        data = load_subject(root, s).train
+        reps = data.shape[1]
+        pick = rng.choice(train_images, size=N_UNLABELED, replace=True)
+        unlabeled = data[torch.from_numpy(pick), torch.from_numpy(rng.randint(0, reps, N_UNLABELED))].float()
+        cal_img = rng.choice(train_images, size=N_CALIB, replace=False)
+        calib_x = data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, N_CALIB))].float()
+        calib_f = feats.train_img[torch.from_numpy(cal_img)]
+        res = {}
+        for track, calib in (("zero", None), ("cal300", (calib_x, calib_f))):
+            with torch.enable_grad():
+                pred = method.adapt(model, unlabeled, calib, device)
+            hits = []
+            with torch.no_grad():
+                for j in range(10):
+                    idx = torch.from_numpy(val_concepts * 10 + j)
+                    q = data[idx, j % reps].float()
+                    scores = pred.scores(q.to(device), feats.train_img[idx].to(device))
+                    hits.append((scores.argmax(1).cpu() == torch.arange(len(idx))).float().mean().item())
+            res[track] = 100 * float(np.mean(hits))
+        out["per_user"][s] = res
+        print(f"{s}: zero {res['zero']:.2f}  cal300 {res['cal300']:.2f}", flush=True)
+    zero = float(np.mean([r["zero"] for r in out["per_user"].values()]))
+    cal = float(np.mean([r["cal300"] for r in out["per_user"].values()]))
+    out.update(zero=zero, cal300=cal, metric=0.5 * (zero + cal), train_s=round(t_train), load_s=round(t_load))
+    if args.out:
+        Path(args.out).write_text(json.dumps(out, indent=1))
+    print(f"zero_label_top1: {zero:.3f}")
+    print(f"cal300_top1: {cal:.3f}")
+    print(f"train_seconds: {t_train:.0f}")
+    print(f"metric: {out['metric']:.3f}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
