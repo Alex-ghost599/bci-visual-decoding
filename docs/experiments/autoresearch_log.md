@@ -37,3 +37,6 @@ number of users seen in training is the strongest lever found so far (cf. Meta's
 generalisation result). Next lever: more users (Alljoined-1.6M: 20 consumer-headset users on the
 same images; THINGS-EEG1: 50 users, different images).
 
+| 13 | 234b127 | 4.55 | 4.37 | 4.73 | discard | J2: K without masked reconstruction (reconstruction seems to stabilise episodic training) |
+| 14 | bae8c5c | 4.94 | 4.32 | 5.57 | discard | T: lr 1e-3 (on K) |
+| 15 | 94357de | 5.37 | 4.98 | 5.75 | near-miss | U: EMA (0.999) weights (on K); +0.05 vs K mean, best zero-label without CSLS |
