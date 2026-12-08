@@ -23,3 +23,17 @@ Regression gate: `PYTHONPATH=src pytest -q tests` (baseline 19 passed, 1 skipped
 | 10 | 33de361 | 4.67 | 4.68 | 4.65 | discard | P2 (eval-only on K model): calibration with full-batch Adam 150 steps + L2 (worse than 50 SGD steps) |
 | 11 | c089290 | 4.53 | 4.05 | 5.02 | discard | Q2 (eval-only on K model): test-time time-shift augmentation (destroys latency information) |
 | 12 | fe48898 | **5.40** (vs 5.21 same model) | 4.80 | 6.00 | **keep** | C2 (eval-only on K model): inductive CSLS from the user's unlabelled trials; paired comparison (no training noise), consistent with M1 (10/10-fold mean +0.3) |
+
+## Diagnostic: new-user accuracy vs number of training subjects (baseline recipe, 9,000 steps)
+
+| training subjects | 1 | 2 | 4 | 7 |
+|---|---|---|---|---|
+| metric | 2.34 | 3.59 | 4.40 | 5.00 (3 runs) |
+| zero-label | 1.95 | 3.28 | 4.00 | 4.63 |
+| one-minute calibration | 2.73 | 3.90 | 4.80 | 5.38 |
+
+Roughly log-linear, about +0.85 per doubling of training users and not yet flattening: the
+number of users seen in training is the strongest lever found so far (cf. Meta's sEMG
+generalisation result). Next lever: more users (Alljoined-1.6M: 20 consumer-headset users on the
+same images; THINGS-EEG1: 50 users, different images).
+
