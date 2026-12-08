@@ -1,7 +1,7 @@
 """Editable method for the autoresearch loop (see benchmark.py for the protocol).
 
 Interface:
-- ``train(ctx) -> model``: train on ``ctx.eeg`` within ``ctx.minutes`` of wall clock.
+- ``train(ctx) -> model``: train on ``ctx.eeg`` for ``ctx.steps`` optimiser steps.
 - ``adapt(model, unlabeled, calib, device) -> Predictor``: per new user. ``unlabeled`` is
   (N, C, T) single trials without stimulus ids; ``calib`` is None (zero-label) or
   ``(x (300, C, T), img_feat (300, D))``. ``Predictor.scores(q, gallery) -> (Q, G)``.
@@ -32,7 +32,7 @@ class TrainContext:
     images: np.ndarray  # global image ids
     img_feat: torch.Tensor  # (16540, D)
     txt_feat: torch.Tensor  # (1654, D)
-    minutes: float
+    steps: int
     device: torch.device
     seed: int
 
@@ -51,9 +51,10 @@ def train(ctx: TrainContext):
     txt = ctx.txt_feat[torch.from_numpy(ctx.images // 10)].to(dev)
     model = AdaptATMS(num_channels=eeg.shape[3], seq_len=eeg.shape[4], d_model=eeg.shape[4]).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
-    budget, start, step = ctx.minutes * 60, time.time(), 0
+    start = time.time()
     model.train()
-    while (frac := (time.time() - start) / budget) < 1:
+    for step in range(ctx.steps):
+        frac = step / ctx.steps
         lr = c["lr"] * (frac / c["warmup"] if frac < c["warmup"] else 0.5 * (1 + math.cos(math.pi * (frac - c["warmup"]) / (1 - c["warmup"]))))
         for g in opt.param_groups:
             g["lr"] = lr
@@ -69,8 +70,7 @@ def train(ctx: TrainContext):
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), c["clip"])
         opt.step()
-        step += 1
-    print(f"trained {step} steps in {time.time() - start:.0f}s", flush=True)
+    print(f"trained {ctx.steps} steps in {time.time() - start:.0f}s", flush=True)
     model.eval()
     return model
 

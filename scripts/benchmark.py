@@ -11,11 +11,12 @@ Protocol (deployment-realistic headline):
 - Queries: single viewings of the 200 validation concepts (10 image folds x 200, one
   viewing each), 200-way retrieval against those images' features. Never available to
   the method before scoring.
+- Training budget: a fixed number of optimiser steps (fair under shared GPUs).
 - metric = mean over dev users of 0.5 * (Top-1 zero-label + Top-1 one-minute calibration), in %.
 - Test images and sub-08..10's validation-concept trials are never seen by the method;
   the full 10-fold LOSO + test set is reserved for confirming final results.
 
-Usage: CUDA_VISIBLE_DEVICES=1 python scripts/benchmark.py [--minutes 10] [--out results.json]
+Usage: CUDA_VISIBLE_DEVICES=1 python scripts/benchmark.py [--steps 9000] [--out results.json]
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ N_UNLABELED, N_CALIB = 4000, 300
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--minutes", type=float, default=float(os.environ.get("TRAIN_MINUTES", 10)))
+    ap.add_argument("--steps", type=int, default=int(os.environ.get("TRAIN_STEPS", 9000)))
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))
@@ -58,7 +59,8 @@ def main() -> int:
     train_data = {s: load_subject(root, s).train[torch.from_numpy(train_images)] for s in TRAIN}
     ctx = method.TrainContext(
         subjects=TRAIN, eeg=train_data, images=train_images, img_feat=feats.train_img,
-        txt_feat=feats.train_txt, minutes=args.minutes, device=device, seed=SEED)
+        txt_feat=feats.train_txt, steps=args.steps, device=device,
+        seed=SEED + int(os.environ.get("AR_TRAIN_SEED_OFFSET", 0)))  # offset only for noise estimates
     t_load = time.time() - t0
     t0 = time.time()
     model = method.train(ctx)
