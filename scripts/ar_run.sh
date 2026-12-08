@@ -9,6 +9,8 @@ OUT=/workspace/data/bci/autoresearch
 mkdir -p "$OUT"
 [ -f "$OUT/$TAG.json" ] && { echo "$TAG done"; exit 0; }
 cd "$DIR"
+SCRIPT=scripts/benchmark.py
+case "$TAG" in loso-*) SCRIPT=scripts/loso_confirm.py ;; esac  # LOSO confirmation jobs
 echo "$(date -u +%FT%TZ) $TAG $(git rev-parse --short HEAD) gpu=$GPU" >> "$OUT/$TAG.log"
 CUDA_VISIBLE_DEVICES=$GPU TORCH_THREADS=3 OMP_NUM_THREADS=3 nice -n 10 \
-  python3 -W ignore scripts/benchmark.py --out "$OUT/$TAG.json" ${AR_ARGS:-} >> "$OUT/$TAG.log" 2>&1
+  python3 -W ignore "$SCRIPT" --out "$OUT/$TAG.json" ${AR_ARGS:-} >> "$OUT/$TAG.log" 2>&1

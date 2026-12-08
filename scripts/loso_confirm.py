@@ -1,0 +1,103 @@
+"""Confirm an autoresearch recipe on the full leave-one-subject-out protocol (10 folds, 9 training users).
+
+Runs ``bci.research.method`` from the checkout this script lives in. For a held-out user:
+- trains on the other nine users' training concepts (same step budget as the loop);
+- zero-label and one-minute calibration (300 labelled trials) exactly as in scripts/benchmark.py;
+- reports validation single-trial Top-1/Top-5 (200 validation concepts x 10 image folds) and
+  **descriptive** test numbers: single-trial (each of the first 20 viewings of the 200 test images,
+  averaged) and the 80-viewing average, 200-way against the test images.
+
+  CUDA_VISIBLE_DEVICES=0 python scripts/loso_confirm.py --heldout sub-03 --out <dir>/sub-03.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+import numpy as np
+import torch
+
+from bci.adapt.data import concept_split, images_of, load_features, load_subject
+from bci.research import method
+
+SUBJECTS = [f"sub-{i:02d}" for i in range(1, 11)]
+SPLIT_SEED, N_VAL, SEED = 20261205, 200, 20261208
+N_UNLABELED, N_CALIB = 4000, 300
+
+
+def topk(scores: torch.Tensor) -> tuple[float, float]:
+    target = scores.diag()[:, None]
+    rank = (scores > target).sum(1)
+    return float((rank < 1).float().mean()), float((rank < 5).float().mean())
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--heldout", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--steps", type=int, default=9000)
+    args = ap.parse_args()
+    out_path = Path(args.out)
+    if out_path.exists():
+        print("done already"); return 0
+    torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "3")))
+    root = Path(os.environ.get("BCI_COMPACT_ROOT", "/workspace/data/bci/things-eeg2-atm/compact"))
+    device = torch.device("cuda")
+    torch.manual_seed(SEED); np.random.seed(SEED)
+    feats = load_features(root)
+    train_concepts, val_concepts = concept_split(SPLIT_SEED, N_VAL)
+    train_images = images_of(train_concepts)
+    train_subj = [s for s in SUBJECTS if s != args.heldout]
+    eeg = {s: load_subject(root, s).train[torch.from_numpy(train_images)] for s in train_subj}
+    ctx = method.TrainContext(subjects=train_subj, eeg=eeg, images=train_images, img_feat=feats.train_img,
+                              txt_feat=feats.train_txt, steps=args.steps, device=device, seed=SEED)
+    t0 = time.time()
+    model = method.train(ctx)
+    t_train = time.time() - t0
+    del eeg
+
+    held = load_subject(root, args.heldout)
+    data, reps = held.train, held.train.shape[1]
+    rng = np.random.RandomState(SEED + 1)
+    pick = rng.choice(train_images, size=N_UNLABELED, replace=True)
+    unlabeled = data[torch.from_numpy(pick), torch.from_numpy(rng.randint(0, reps, N_UNLABELED))].float()
+    cal_img = rng.choice(train_images, size=N_CALIB, replace=False)
+    calib = (data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, N_CALIB))].float(),
+             feats.train_img[torch.from_numpy(cal_img)])
+    res = {"heldout": args.heldout, "train_s": round(t_train), "steps": args.steps}
+    test_gal = feats.test_img.to(device)
+    for track, c in (("zero", None), ("cal300", calib)):
+        with torch.enable_grad():
+            pred = method.adapt(model, unlabeled, c, device)
+        with torch.no_grad():
+            v1, v5 = [], []
+            for j in range(10):
+                idx = torch.from_numpy(val_concepts * 10 + j)
+                a, b = topk(pred.scores(data[idx, j % reps].float().to(device), feats.train_img[idx].to(device)))
+                v1.append(a); v5.append(b)
+            s1, s5 = [], []
+            for r in range(20):
+                a, b = topk(pred.scores(held.test[:, r].float().to(device), test_gal))
+                s1.append(a); s5.append(b)
+            a1, a5 = topk(pred.scores(held.test.float().mean(1).to(device), test_gal))
+        res[track] = {"val_single_top1": 100 * np.mean(v1), "val_single_top5": 100 * np.mean(v5),
+                      "test_single_top1_descriptive": 100 * np.mean(s1),
+                      "test_single_top5_descriptive": 100 * np.mean(s5),
+                      "test_avg80_top1_descriptive": 100 * a1, "test_avg80_top5_descriptive": 100 * a5}
+        print(args.heldout, track, json.dumps({k: round(v, 2) for k, v in res[track].items()}), flush=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(res, indent=1))
+    os.replace(tmp, out_path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

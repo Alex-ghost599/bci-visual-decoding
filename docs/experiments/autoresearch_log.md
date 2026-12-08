@@ -42,3 +42,5 @@ same images; THINGS-EEG1: 50 users, different images).
 | 15 | 94357de | 5.37 | 4.98 | 5.75 | near-miss | U: EMA (0.999) weights (on K); +0.05 vs K mean, best zero-label without CSLS |
 | 16 | 7b00fae | 2.83 | 2.70 | 2.97 | discard | F: pretrained LaBraM-Base (fine-tuned at 5e-5) + hypernetwork; 1-s epochs give one 200-sample patch per channel, pretraining does not transfer to this fast visual response at this setting |
 | 17 | 2b6c666 | **5.58** | 5.12 | 6.05 | **keep (simpler)** | Z: hypernetwork trained on real subjects only (no synthetic spatial-mix instances); >= K+CSLS (~5.5); synthetic users add nothing |
+| 18 | b7c318f | 5.19 | 4.78 | 5.60 | discard | R: MAML meta-learned calibration (one differentiable inner step, learned lr) on K; no gain over hypernet init + SGD, 3x compute |
+| - | 1ae3c3d | 5.56 | 5.17 | 5.95 | diagnostic | W: K + CSLS with 2x steps (18,000): ~+0.05, the budget is not binding; data (users), not compute, limits |
