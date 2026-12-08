@@ -88,3 +88,23 @@ per-user settings (`loso-baseeval`) is queued for a clean hypernetwork attributi
 | 24 | - | 5.80 | 5.18 | 6.42 | discard | eval-only: also calibrate the output LayerNorm (BitFit-style), lr {0.01,0.05,0.2}: +0.01 at best |
 | 25 | a89a043 | 5.84 / 5.85 | 5.23 / 5.18 | 6.45 / 6.52 | discard | ZU2: EMA on the current best (2 runs) vs matched best rerun 5.83: +0.03 |
 | 21r | acc6e89 | 5.83 | 5.30 | 6.35 | replicate | current best rerun (best = ~5.81) |
+| 26 | ef264da | 5.33 | 4.88 | 5.77 | discard | E1: half of the training instances are 49 THINGS-EEG1 users (single viewings; 10 Hz RSVP, other lab) - naive pooling hurts (-0.5) |
+
+## Attribution on LOSO: baseline recipe with the best per-user settings (f074cf6) vs best (acc6e89)
+
+| track | metric | baseeval | best | diff | folds best > baseeval |
+|---|---|---|---|---|---|
+| zero | val single Top-1 | 4.58 | 4.53 | -0.05 +- 0.22 | 5/10 |
+| zero | val single Top-5 | 15.51 | 15.24 | -0.27 +- 0.43 | 6/10 |
+| zero | test single Top-1 (descr.) | 3.50 | 3.47 | -0.03 +- 0.15 | 4/10 |
+| zero | test 80-avg Top-1 (descr.) | 12.55 | 11.45 | -1.10 +- 0.63 | 3/10 |
+| cal300 | val single Top-1 | 5.06 | 5.82 | +0.76 +- 0.18 | 9/10 |
+| cal300 | val single Top-5 | 16.74 | 18.13 | +1.39 +- 0.33 | 9/10 |
+| cal300 | test single Top-1 (descr.) | 4.00 | 4.30 | +0.30 +- 0.11 | 8/10 |
+| cal300 | test 80-avg Top-1 (descr.) | 17.35 | 18.90 | +1.55 +- 0.83 | 7/10 |
+
+Decomposition of the LOSO gain over the original baseline (single-trial val Top-1):
+- zero-label 4.18 -> 4.53: entirely label-free CSLS (baseline + per-user settings: 4.58; hypernetwork adds -0.05).
+- one-minute calibration 4.58 -> 5.82: per-user settings (CSLS, calibration lr 0.05) +0.48, then the
+  context hypernetwork +0.76 +- 0.18 (9/10 folds): an adapter estimated from the user's unlabelled
+  EEG is a better starting point for calibration. It does not improve zero-label generalisation.
