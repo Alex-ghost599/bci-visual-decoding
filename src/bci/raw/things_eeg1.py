@@ -57,6 +57,8 @@ def process_subject(root: str, sub: str, names: list[str], out: str) -> str:
     rows = list(csv.DictReader(open(Path(root) / sub / "eeg" / f"{sub}_task-rsvp_events.tsv"), delimiter="\t"))
     if len(events) != len(rows):
         raise RuntimeError(f"{sub}: {len(events)} onsets vs {len(rows)} event rows")
+    for r in rows:  # some participants' tables (e.g. sub-06) only have the stimulus path
+        r.setdefault("stimname", r["stim"].replace("\\", "/").split("/")[-1])
     index = {n: i for i, n in enumerate(names)}
     keep = np.array([r["stimname"] in index for r in rows])
     ep = mne.Epochs(raw, events[keep], tmin=-0.2, tmax=0.996, baseline=(None, 0), preload=True,
@@ -97,9 +99,12 @@ def main() -> None:
              and (Path(args.root) / s / "eeg" / f"{s}_task-rsvp_events.tsv").exists()]
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     with ProcessPoolExecutor(args.workers) as pool:
-        for msg in pool.map(process_subject, [args.root] * len(ready), ready, [names] * len(ready),
-                            [args.out] * len(ready)):
-            print(msg, flush=True)
+        futures = {s: pool.submit(process_subject, args.root, s, names, args.out) for s in ready}
+        for s, fut in futures.items():
+            try:
+                print(fut.result(), flush=True)
+            except Exception as e:  # report and continue with the other participants
+                print(f"{s} FAILED: {type(e).__name__}: {e}", flush=True)
 
 
 if __name__ == "__main__":
