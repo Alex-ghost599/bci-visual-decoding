@@ -20,3 +20,6 @@ Regression gate: `PYTHONPATH=src pytest -q tests` (baseline 19 passed, 1 skipped
 | 8 | 88a78bf | 4.18 | 4.05 | 4.30 | discard | O: metaalign sensor-token axial encoder (coords-embedded, sensor-attention pooling) instead of ATM-S |
 | 9 | e3204d2 | 4.81 | 4.53 | 5.08 | discard | D: half of training samples single viewings (deployment distribution) |
 | 4r | 2b0f5ad | 5.21 | 4.68 | 5.73 | replicate | K rerun (same seed; GPU nondeterminism): K = 5.32 mean of 2, +0.3 over baseline, all from the calibration track (+0.45); zero-label +0.1 is noise. Rule from here: >+0.25 single run triggers a replicate; keep if 2-run mean > best mean + 0.2 |
+| 10 | 33de361 | 4.67 | 4.68 | 4.65 | discard | P2 (eval-only on K model): calibration with full-batch Adam 150 steps + L2 (worse than 50 SGD steps) |
+| 11 | c089290 | 4.53 | 4.05 | 5.02 | discard | Q2 (eval-only on K model): test-time time-shift augmentation (destroys latency information) |
+| 12 | fe48898 | **5.40** (vs 5.21 same model) | 4.80 | 6.00 | **keep** | C2 (eval-only on K model): inductive CSLS from the user's unlabelled trials; paired comparison (no training noise), consistent with M1 (10/10-fold mean +0.3) |
