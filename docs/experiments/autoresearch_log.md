@@ -50,3 +50,38 @@ same images; THINGS-EEG1: 50 users, different images).
 | 21 | (this) | **5.79** (vs 5.61 same model) | 5.18 | 6.40 | **keep** | Eval-only sweep on the best model (`scripts/ar_eval_sweep.py`): CSLS k 10->50 (+0.13 zero), calibration lr 0.1->0.05 x 50 SGD steps (300 trials overfit fast: 150 steps or lr 0.3 are worse). Grid: k {5,10,20,50}; steps {20,50,150} x lr {0.02,0.05,0.1,0.3} |
 | 22 | 750c0fb | 5.79 | 5.30 | 6.28 | near-miss (replicate pending) | ZU: EMA weights on Z + CSLS (old eval settings); EMA +0.05 on K, +0.19 here |
 | 23 | af7c3a1 | 4.98 | 4.67 | 5.28 | discard | Zr: hypernetwork rank 32 |
+
+## LOSO confirmation (10 folds, 9 training users, step budget 9,000): baseline vs best (acc6e89)
+
+| track | metric | base | best | diff | folds best > base |
+|---|---|---|---|---|---|
+| zero | val single Top-1 | 4.18 | 4.53 | +0.35 +- 0.25 | 6/10 |
+| zero | val single Top-5 | 14.75 | 15.24 | +0.49 +- 0.42 | 8/10 |
+| zero | test single Top-1 (descr.) | 3.37 | 3.47 | +0.10 +- 0.16 | 6/10 |
+| zero | test 80-avg Top-1 (descr.) | 10.20 | 11.45 | +1.25 +- 1.00 | 7/10 |
+| cal300 | val single Top-1 | 4.58 | 5.82 | +1.24 +- 0.18 | 10/10 |
+| cal300 | val single Top-5 | 15.60 | 18.13 | +2.53 +- 0.36 | 10/10 |
+| cal300 | test single Top-1 (descr.) | 3.66 | 4.30 | +0.64 +- 0.14 | 10/10 |
+| cal300 | test 80-avg Top-1 (descr.) | 15.25 | 18.90 | +3.65 +- 1.00 | 9/10 |
+
+Per fold (val single Top-1, zero / cal300):
+```
+per fold (val single Top-1, zero / cal300):
+  sub-01: base 4.20 / 4.70   best 4.15 / 5.55
+  sub-02: base 4.45 / 4.10   best 5.40 / 5.10
+  sub-03: base 4.50 / 4.15   best 3.75 / 5.75
+  sub-04: base 4.40 / 4.60   best 4.10 / 5.85
+  sub-05: base 2.40 / 3.20   best 2.50 / 3.85
+  sub-06: base 4.05 / 4.75   best 4.85 / 5.25
+  sub-07: base 3.85 / 4.20   best 4.40 / 5.55
+  sub-08: base 4.75 / 5.35   best 5.10 / 7.45
+  sub-09: base 3.65 / 3.70   best 3.50 / 4.70
+  sub-10: base 5.60 / 7.10   best 7.60 / 9.20
+```
+
+Folds sub-01..07 were never used for selection: calibration 4.24 -> 5.27, 7/7. Zero-label is not
+significantly improved (+0.35 +- 0.25). Attribution on dev users (same saved models, eval only): the
+per-user settings alone (CSLS k=50, calibration lr 0.05) take the baseline model 4.94 -> 5.44; the
+hypernetwork recipe adds +0.35 (5.79), mostly through calibration. LOSO baseline with the same
+per-user settings (`loso-baseeval`) is queued for a clean hypernetwork attribution.
+| - | f074cf6 | 5.44 | 5.10 | 5.78 | attribution | baseline model + best per-user settings (CSLS k=50, cal lr 0.05), no hypernetwork |
