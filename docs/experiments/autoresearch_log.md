@@ -85,3 +85,6 @@ per-user settings alone (CSLS k=50, calibration lr 0.05) take the baseline model
 hypernetwork recipe adds +0.35 (5.79), mostly through calibration. LOSO baseline with the same
 per-user settings (`loso-baseeval`) is queued for a clean hypernetwork attribution.
 | - | f074cf6 | 5.44 | 5.10 | 5.78 | attribution | baseline model + best per-user settings (CSLS k=50, cal lr 0.05), no hypernetwork |
+| 24 | - | 5.80 | 5.18 | 6.42 | discard | eval-only: also calibrate the output LayerNorm (BitFit-style), lr {0.01,0.05,0.2}: +0.01 at best |
+| 25 | a89a043 | 5.84 / 5.85 | 5.23 / 5.18 | 6.45 / 6.52 | discard | ZU2: EMA on the current best (2 runs) vs matched best rerun 5.83: +0.03 |
+| 21r | acc6e89 | 5.83 | 5.30 | 6.35 | replicate | current best rerun (best = ~5.81) |
