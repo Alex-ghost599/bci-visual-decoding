@@ -55,11 +55,13 @@ def main() -> int:
             emb = model(eeg.to(device), torch.full((eeg.size(0),), subject_index(subject), dtype=torch.long, device=device))
         scores = emb.float().cpu() @ gallery.t()
         ranks = torch.argsort(scores, dim=1, descending=True).eq(labels[:, None]).float().argmax(1) + 1
+        predicted = scores.argmax(1).tolist()
         for index, rank in enumerate(ranks.tolist()):
             records.append(
                 {
                     "subject": subject,
                     "concept": names[index],
+                    "predicted": names[int(predicted[index])],
                     "rank": int(rank),
                     "top1": bool(rank == 1),
                     "top5": bool(rank <= 5),
@@ -72,6 +74,14 @@ def main() -> int:
         "rank_counts": {str(k): int(sum(r["rank"] == k for r in records)) for k in range(1, 11)},
         "failures": [r for r in records if not r["top5"]],
         "near_misses": [r for r in records if 1 < r["rank"] <= 5],
+        "worst_concepts": sorted(
+            {
+                concept: sum(1 for r in records if r["concept"] == concept and not r["top5"])
+                for concept in {r["concept"] for r in records}
+            }.items(),
+            key=lambda item: item[1],
+            reverse=True,
+        )[:20],
     }
     Path(args.output).write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({"n": summary["n"], "top1": summary["top1"], "top5": summary["top5"], "failures": len(summary["failures"])}, indent=2))
