@@ -8,3 +8,8 @@ Regression gate: `PYTHONPATH=src pytest -q tests` (baseline 19 passed, 1 skipped
 
 | # | commit | metric | zero | cal300 | status | description |
 |---|---|---|---|---|---|---|
+| 0 | 51f8048 | 4.98 / 5.09 (seeds 0/1) | 4.52 / 4.82 | 5.45 / 5.37 | baseline | D1 stage-A recipe; calibration = 50 SGD steps on the 63x63 adapter. Keep threshold: +0.3 over best (3x seed spread) |
+| 1 | a8bfc90 | 4.97 | 4.65 | 5.28 | discard | A: per-trial spatial mixing + channel-gain augmentation (simulated users) |
+| 2 | efe9549 | 5.01 | 4.57 | 5.45 | discard | B: cross-subject viewing averages ("virtual subjects") |
+| 3 | ce4f572 | 5.18 | 5.00 | 5.37 | near-miss | C: inductive CSLS from the user's unlabelled trials (zero-label +0.33, as in M1; below +0.3 metric bar) |
+| 4 | 0175774 | **5.43** | 4.87 | 6.00 | **keep** | K: context hypernetwork (unlabelled-trial covariance -> low-rank spatial adapter), trained episodically over real + synthetic (randomly mixed) instances; calibration starts from its adapter |
