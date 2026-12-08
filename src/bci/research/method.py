@@ -109,6 +109,8 @@ class HyperAdapter(torch.nn.Module):
                                        torch.nn.Linear(hidden, hidden), torch.nn.GELU())
         self.out = torch.nn.Linear(hidden, 2 * C * rank + C)
         torch.nn.init.zeros_(self.out.weight); torch.nn.init.zeros_(self.out.bias)
+        with torch.no_grad():  # V starts random (U = 0), or neither factor would ever get a gradient
+            self.out.bias[C * rank : 2 * C * rank] = torch.randn(C * rank) / math.sqrt(C)
 
     def forward(self, ctx: torch.Tensor):  # (G, n, C, T)
         x = ctx - ctx.mean(dim=3, keepdim=True)
