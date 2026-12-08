@@ -13,3 +13,7 @@ Regression gate: `PYTHONPATH=src pytest -q tests` (baseline 19 passed, 1 skipped
 | 2 | efe9549 | 5.01 | 4.57 | 5.45 | discard | B: cross-subject viewing averages ("virtual subjects") |
 | 3 | ce4f572 | 5.18 | 5.00 | 5.37 | near-miss | C: inductive CSLS from the user's unlabelled trials (zero-label +0.33, as in M1; below +0.3 metric bar) |
 | 4 | 0175774 | **5.43** | 4.87 | 6.00 | **keep** | K: context hypernetwork (unlabelled-trial covariance -> low-rank spatial adapter), trained episodically over real + synthetic (randomly mixed) instances; calibration starts from its adapter |
+| 5 | 03b0461 | 5.18 | 4.82 | 5.53 | near-miss (simpler) | J: drop masked-reconstruction loss; re-tested on K as J2 |
+| 6 | d69a26b | 5.04 | 4.87 | 5.22 | discard | L: cross-subject equivalence InfoNCE (two subjects' views of an image) during training |
+| - | 51f8048 | 4.94 | 4.55 | 5.33 | baseline seed 2 | baseline = 5.00 +- 0.08 over 3 runs; K is +0.43 (~5 sd) |
+| 7 | e480ad7 | 4.60 | 4.10 | 5.10 | discard | N: shared residual image-side head on ViT-H features (overfits training subjects) |
