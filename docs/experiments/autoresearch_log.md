@@ -40,3 +40,5 @@ same images; THINGS-EEG1: 50 users, different images).
 | 13 | 234b127 | 4.55 | 4.37 | 4.73 | discard | J2: K without masked reconstruction (reconstruction seems to stabilise episodic training) |
 | 14 | bae8c5c | 4.94 | 4.32 | 5.57 | discard | T: lr 1e-3 (on K) |
 | 15 | 94357de | 5.37 | 4.98 | 5.75 | near-miss | U: EMA (0.999) weights (on K); +0.05 vs K mean, best zero-label without CSLS |
+| 16 | 7b00fae | 2.83 | 2.70 | 2.97 | discard | F: pretrained LaBraM-Base (fine-tuned at 5e-5) + hypernetwork; 1-s epochs give one 200-sample patch per channel, pretraining does not transfer to this fast visual response at this setting |
+| 17 | 2b6c666 | **5.58** | 5.12 | 6.05 | **keep (simpler)** | Z: hypernetwork trained on real subjects only (no synthetic spatial-mix instances); >= K+CSLS (~5.5); synthetic users add nothing |
