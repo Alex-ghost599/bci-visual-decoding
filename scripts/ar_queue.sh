@@ -38,5 +38,5 @@ while true; do
       fi
     done
   done < "$Q"
-  sleep 30
+  sleep 30 9>&-
 done
