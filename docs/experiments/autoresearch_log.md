@@ -311,3 +311,7 @@ every Top-1 row. LL-head is confirmed; superseded below before merging.
 Feature screen (`scripts/screen_features.py`; held-out encoding r of the grand average): best single layers are
 ResNet-50 stage 3 (0.056), ViT-B/16 blocks 9/12 (0.055), CLIP ViT-H final (0.053), ConvNeXt-T stage 3 (0.053);
 early layers win at 80-160 ms (0.16-0.17 vs CLIP 0.11), late layers match CLIP at 200-400 ms.
+| MH-ll-r23 | low-level + ResNet stages 2, 3 | 9.89 | 8.78 | 11.00 | 26.5 / 30.6 | neutral vs MH-r3 |
+| MH-ll-r1234 | low-level + ResNet stages 1-4 | 9.83 | 8.97 | 10.68 | 26.3 / 30.0 | neutral: more heads do not add |
+| MH-r3-rep1 | ResNet stage 3 only, seed 1 | 9.95 | 9.10 | 10.80 | 26.3 / 29.7 | **keep**: mean 10.05 vs 6.37 (+3.68); LOSO-lite running |
+| AJ-LL | Alljoined track: clipping + low-level head | 1.68 | 1.65 | 1.72 | | +0.29 over AJ-clip (1.39) |
