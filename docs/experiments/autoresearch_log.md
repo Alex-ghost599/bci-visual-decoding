@@ -140,3 +140,17 @@ than ~300 labelled trials were worse than no calibration; the scaled step fixes 
 
 At a fixed number of trials, neither more users nor more distinct images helps: new-user accuracy follows
 the trial count. Single-trial learning here is noise-limited.
+
+## P5 overlap pilot (sub-01 raw THINGS-EEG2, causal, within-subject; `scripts/pilot_neighbours.py`)
+
+| condition (linear ridge decoder, 200-way single-trial val Top-1 %) | Top-1 |
+|---|---|
+| raw trials | 1.18 |
+| subtract overlap predicted from the true neighbour images (ceiling) | 1.19 |
+| subtract overlap predicted from decoded neighbours (two-pass) | 1.18 |
+
+Bound: after removing the generic evoked response, the image-specific part of a single trial is 0.37% of
+its variance (covariance between viewings of the same image), i.e. single-trial SNR about 1/270. The
+neighbours' image-specific responses can add at most 2 x 0.37% = 0.74% of the variance, so perfect removal
+cannot change single-trial decoding materially. **P5 dropped; gate G2's neighbour arm fails.** The other
+99.6% is background activity, structured in space and time: spatio-temporal whitening (TW-*) is queued.
