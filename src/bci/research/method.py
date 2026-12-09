@@ -39,7 +39,7 @@ class TrainContext:
 
 
 FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
-HEADS = ("lowlevel", "resnet50_l3")  # extra target spaces: one contrastive head each, scores summed
+HEADS = ("resnet50_l3",)  # extra target spaces: one contrastive head each, scores summed
 CFG = dict(ll_w=1.0, ll_beta=1.0, groups=8, ctx_n=256, rank=8, inst_p=0.0, inst_eps=0.3, inst_gain=0.1, batch=512, lr=3e-4, wd=0.01, warmup=0.05, alpha=0.99, recon=1.0, patch=25, ratio=0.5, clip=1.0)
 
 
