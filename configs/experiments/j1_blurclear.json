@@ -1,0 +1,53 @@
+{
+  "data_subdir": "things-eeg2",
+  "protocol": {
+    "seed": 20261205,
+    "n_val_concepts": 200,
+    "val_gallery_image": 0,
+    "val_query_images": [
+      0
+    ],
+    "validation_folds": 10,
+    "shared_split": true
+  },
+  "train": {
+    "batch_size": 512,
+    "max_epochs": 40,
+    "patience": 8,
+    "lr": 0.0003,
+    "weight_decay": 0.01,
+    "alpha": 0.99,
+    "grad_clip": 1.0,
+    "log_every": 200,
+    "repetition_mode": "average_random",
+    "max_batches": null,
+    "batch_sampling": "unique_image",
+    "normalize_features": true,
+    "logit_scale_exp": true,
+    "aux_mse_weight": 0.0,
+    "warmup_epochs": 2,
+    "cosine_schedule": true,
+    "batch_repeats": 4,
+    "max_joint_epochs": 20,
+    "max_ft_epochs": 8,
+    "ft_lr": 0.0001,
+    "ft_patience": 4,
+    "joint_repeats": 10,
+    "image_features_train": "data/things-eeg2/features_clip_blurclear_train.pt",
+    "val_image_features": "data/things-eeg2/ViT-H-14_features_train.pt",
+    "image_features_test": "data/things-eeg2/ViT-H-14_features_test.pt"
+  },
+  "model": {
+    "num_subjects": 10,
+    "num_channels": 63,
+    "seq_len": 250,
+    "d_model": 250,
+    "n_heads": 4,
+    "d_ff": 256,
+    "dropout": 0.25,
+    "layers": 1,
+    "strip_subject_token": true,
+    "subject_adapter": true
+  },
+  "description": "J1 shared joint with clear+blur CLIP target"
+}
