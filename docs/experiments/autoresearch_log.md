@@ -351,3 +351,13 @@ flips with the query regime. 80-repetition test averages (the paper's metric): S
 (cal300; SESAME uses no calibration). SESAME trains on 4-repetition averages, we train on random 1-4 averages.
 Benchmark (averaged-query) rankings do not transfer to the deployment (single-trial) regime; evaluate every method
 on the full ladder (1 / 5 / 20 / 80 repetitions x 0 / 30 / 300 calibration trials).
+
+**SES (faithful heads) and SES-noIV, LOSO-lite:** 80-rep test Top-1 20.4 (SES) and 14.6 (SES-noIV), below SES-avail
+(34.1) and far below the paper. Diagnosis: the raw mean-pooled targets are nearly collinear under cosine (mean
+pairwise cosine InternViT L28 0.985, bigG L27 0.58, DINOv2 L16 0.50, ViT-H L10 0.50; z-scored ResNet 0.001), so the
+contrastive targets barely separate images. Rerun with per-dimension z-scored targets: SES-z (queued 15:55).
+
+| run | metric | zero | cal300 | verdict |
+|---|---|---|---|---|
+| MERP: subtract the user's label-free mean ERP (train and test) | 9.99 | 9.18 | 10.80 | discard (best 10.14 / 9.95) |
+| MERP-hyp: + hypernetwork conditions on the mean ERP | 9.32 | 8.23 | 10.40 | discard |
