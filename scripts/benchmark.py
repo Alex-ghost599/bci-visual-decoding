@@ -112,19 +112,25 @@ def main() -> int:
         for track, calib in (("zero", None), ("cal300", (calib_x, calib_f))):
             with torch.enable_grad():
                 pred = method.adapt(model, unlabeled, calib, device)
-            hits = []
+            hits, hits5, rr = [], [], []
             with torch.no_grad():
                 for j in range(10):
                     idx = torch.from_numpy(val_concepts * 10 + j)
                     q = data[idx, j % reps].float()
                     scores = pred.scores(q.to(device), feats.train_img[idx].to(device))
                     hits.append((scores.argmax(1).cpu() == torch.arange(len(idx))).float().mean().item())
+                    rank = (scores > scores.diagonal()[:, None]).sum(1).cpu().float()  # 0 = correct first
+                    hits5.append((rank < 5).float().mean().item())
+                    rr.append((1.0 / (rank + 1)).mean().item())
             res[track] = 100 * float(np.mean(hits))
+            res[track + "_top5"] = 100 * float(np.mean(hits5))
+            res[track + "_mrr"] = 100 * float(np.mean(rr))
         out["per_user"][s] = res
         print(f"{s}: zero {res['zero']:.2f}  cal300 {res['cal300']:.2f}", flush=True)
     zero = float(np.mean([r["zero"] for r in out["per_user"].values()]))
     cal = float(np.mean([r["cal300"] for r in out["per_user"].values()]))
-    out.update(zero=zero, cal300=cal, metric=0.5 * (zero + cal), train_s=round(t_train), load_s=round(t_load))
+    secondary = {k: float(np.mean([r[k] for r in out["per_user"].values()])) for k in ("zero_top5", "cal300_top5", "zero_mrr", "cal300_mrr")}
+    out.update(zero=zero, cal300=cal, metric=0.5 * (zero + cal), **secondary, train_s=round(t_train), load_s=round(t_load))
     if args.out:
         Path(args.out).write_text(json.dumps(out, indent=1))
     print(f"zero_label_top1: {zero:.3f}")
