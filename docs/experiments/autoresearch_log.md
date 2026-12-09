@@ -169,3 +169,8 @@ does not matter; neither does image diversity (V-img-k7).
 | SRC-r8 | shared 8-source space after the per-user adapter | 0.52 | 0.53 | 0.50 | crash (training collapsed to chance) |
 | SRC-r16 | shared 16-source space | 5.47 | 5.15 | 5.80 | discard |
 | SIZE-L4 | encoder depth 1 -> 4 layers | **6.29** | 5.78 | 6.80 | above +0.25: replicate queued (SIZE-L4-rep1) |
+| SRC-r32 | shared 32-source space | 5.47 | 4.93 | 6.00 | discard |
+| SRC-r63 | 63 sources (rotation only; control) | 5.84 | 5.22 | 6.47 | neutral: the bottleneck, not the rotation, costs accuracy; P1 in this form rejected |
+| SIZE-ff1024 | feed-forward width 256 -> 1024 | 5.61 | 4.87 | 6.35 | discard |
+| SIZE-L2 | encoder depth 2 | 6.44 | 5.85 | 7.03 | replicate queued |
+| SIZE-L4-rep1 | depth 4, seed 1 | 6.44 | 5.72 | 7.17 | **keep** depth 4: mean 6.37 vs 5.81 (+0.55); capacity binds |

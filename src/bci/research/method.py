@@ -50,7 +50,7 @@ def train(ctx: TrainContext):
     S, N = eeg.shape[:2]
     img = ctx.img_feat[torch.from_numpy(ctx.images)].to(dev)
     txt = ctx.txt_feat[torch.from_numpy(ctx.images // 10)].to(dev)
-    model = AdaptATMS(num_channels=eeg.shape[3], seq_len=eeg.shape[4], d_model=eeg.shape[4]).to(dev)
+    model = AdaptATMS(num_channels=eeg.shape[3], seq_len=eeg.shape[4], d_model=eeg.shape[4], layers=4).to(dev)
     model.hyper = HyperAdapter(eeg.shape[3], c["rank"]).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
     start = time.time()
