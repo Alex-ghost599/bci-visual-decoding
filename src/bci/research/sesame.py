@@ -61,7 +61,8 @@ class SesameNet(torch.nn.Module):
 def load_table(name):
     a = torch.load(f"{FEAT_DIR}/{name}_train.pt").float()
     b = torch.load(f"{FEAT_DIR}/{name}_test.pt").float()
-    return torch.cat([a, b])  # rows: 16540 training images, then 200 test images
+    mu, sd = a.mean(0), a.std(0) + 1e-6  # z-score per dimension (training-image stats): raw mean-pooled ViT tokens
+    return (torch.cat([a, b]) - mu) / sd  # share a huge common component (InternViT L28: mean pairwise cosine 0.985)
 
 
 def multi_positive_nce(e, t, img_of_trial, scale):
