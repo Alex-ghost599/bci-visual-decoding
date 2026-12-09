@@ -22,7 +22,6 @@ from bci.data import (
     subject_index,
 )
 from bci.evaluate_repetitions import build_model
-from bci.metrics import retrieval_metrics
 from bci.train import load_val_features, resolve_feature_path
 
 

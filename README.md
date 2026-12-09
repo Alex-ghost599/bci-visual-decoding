@@ -54,6 +54,7 @@ with a remote host that can hold the approximately 100 GB release:
 
 ```bash
 export BCI_ROOT="$HOME/bci"
+export REMOTE_ROOT="/path/to/project/on/data-host"
 export SSH_HOST=my-remote-host       # SSH destination for the data host
 bash scripts/fetch_data.sh
 ```
