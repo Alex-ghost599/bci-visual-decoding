@@ -220,3 +220,17 @@ trials, no labels). Calibration: per-user ridge update shrunk to the shared weig
 
 Reading: label-free temporal noise whitening doubles a likelihood decoder (P4 holds for generative scoring), but
 a linear encoding model caps near 2.5%, far below the contrastive network (6.1 zero-label). Side branch; not pursued.
+
+## LOSO confirmation of depth 4 (`docs/experiments/loso_L4_vs_best.md`)
+
+10 folds, 9 training users each, paired against the previous best (depth 1):
+
+| track | val Top-1 | val Top-5 | test single Top-1 (descr.) |
+|---|---|---|---|
+| zero | +0.10 +- 0.15 (7/10) | +0.68 +- 0.21 (8/10) | +0.13 +- 0.11 (7/10) |
+| cal300 | -0.03 +- 0.13 (6/10) | +0.69 +- 0.27 (8/10) | +0.22 +- 0.10 (7/10) |
+
+The dev metric said +0.55; LOSO says about +0.1 Top-1 and +0.7 Top-5. Depth 4 stays (no track is worse, Top-5
+is robustly better), but the dev metric overstates gains: its error includes which 3 users are dev users, not
+just the seed (+-0.15). **Protocol change:** from now on, a keep needs the replicate rule on the dev metric *and*
+a 4-fold LOSO-lite check (held-out sub-01, -03, -05, -07; paired with the current best) before it is final.
