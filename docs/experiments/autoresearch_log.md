@@ -315,3 +315,18 @@ early layers win at 80-160 ms (0.16-0.17 vs CLIP 0.11), late layers match CLIP a
 | MH-ll-r1234 | low-level + ResNet stages 1-4 | 9.83 | 8.97 | 10.68 | 26.3 / 30.0 | neutral: more heads do not add |
 | MH-r3-rep1 | ResNet stage 3 only, seed 1 | 9.95 | 9.10 | 10.80 | 26.3 / 29.7 | **keep**: mean 10.05 vs 6.37 (+3.68); LOSO-lite running |
 | AJ-LL | Alljoined track: clipping + low-level head | 1.68 | 1.65 | 1.72 | | +0.29 over AJ-clip (1.39) |
+| MH-vit9 | ViT-B/16 block 9 head | 10.12 | 8.95 | 11.30 | | equal to ResNet stage 3: the gain is "mid-level layer", not one architecture |
+
+**New best: MH-r3 (ResNet-50 stage-3 target head), merged.** LOSO-lite vs depth 4 (`docs/experiments/loso_R3_vs_L4.md`),
+4/4 folds better on every row: val single Top-1 +2.34 / +3.52, test single Top-1 +2.91 / +3.33, test 80-average
+Top-1 8.5 -> 21.0 (zero) / 15.4 -> 32.8 (cal300).
+
+## Literature check (2026-12-09): the target-space result is known
+
+Intermediate-layer and multi-level alignment are published (Deep Models, Shallow Alignment, arXiv 2601.21948;
+optimal-layer, 2609.02582; ViEEG, 2505.12408; hierarchical alignment, 2612.12339). Strongest LOSO results on
+THINGS-EEG2 (test 80-repetition averages, no target-subject data): SVTL 35.3% (2609.36971), SESAME 54.0%
+(2612.12179; its ATM baseline 11.9%). Ours: 21.0% zero-label. Decision (user, 2026-12-09): stop exploring head
+variants; reproduce SESAME and evaluate it under our deployment protocol (single trial, zero-label + 300-trial
+calibration, no held-out checkpoint selection). Note SESAME's own appendix: its synthetic-subject gain is +14.9 at
+80 averaged repetitions but +1.2 at 5, and single trials are not reported.
