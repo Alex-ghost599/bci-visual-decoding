@@ -207,3 +207,9 @@ Of the ~5 M labelled static-image EEG trials, about **33% are consumer Emotiv** 
 - Cogitate access terms.
 - Long-tail trial counts.
 - Whether the Emotiv 32 channel names (PO9/PO10/O9/O10) exist in the THINGS-EEG1/2 actiCHamp montages; check channels.tsv before name-matching.
+
+> Update 2026-12-09: the HF repo Alljoined/Alljoined-1.6M is no longer gated (API `gated: false`; card
+> licence CC-BY-NC-SA-4.0). Its `preprocessed_eeg/sub-XX/preprocessed_eeg_{training,test}_flat.npy` are
+> pickled numpy objects (~5.3 GB per subject, 107 GB in total); stimuli are named `repr_eeg2/images/NNNNN.jpg`
+> with THINGS-EEG2 `category_name` + `category_img_num`. Fetched by `scripts/fetch_alljoined.sh` via
+> hf-mirror.com (direct connections to huggingface.co time out here).

@@ -1,5 +1,7 @@
 # Plan A (minimal): Show the Potential of Learned New-Subject Adaptation
 
+> Superseded on 2026-12-09 by `plan.md` (plan v2). Kept for context.
+
 Draft, 2026-12-08. Scope: about 4 weeks, GPUs shared with other jobs, under
 60 GB of disk. Goal: show, under the course's strict protocol, that a decoder
 can be **taught to adapt to a new brain** (new subject, then a new headset)

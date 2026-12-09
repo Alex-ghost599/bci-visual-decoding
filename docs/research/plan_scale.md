@@ -1,5 +1,7 @@
 # Plan B (scale): A Brain-Agnostic Visual Decoder and Its Scaling Laws
 
+> Superseded on 2026-12-09 by `plan.md` (plan v2). Kept for context.
+
 Draft, 2026-12-08. This plan starts once Plan A (`plan_minimal.md`) shows a
 positive slope in its subject-count and simulated-prior curves (gates G2/G3).
 Resources: dedicated 4×H100 for about 4–6 weeks (≈1.5–3k GPU-h), 1–1.5 TB of
