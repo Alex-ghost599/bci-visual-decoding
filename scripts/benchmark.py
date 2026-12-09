@@ -18,7 +18,10 @@ Protocol (deployment-realistic headline):
 - Test images and sub-08..10's validation-concept trials are never seen by the method;
   the full 10-fold LOSO + test set is reserved for confirming final results.
 
-Usage: CUDA_VISIBLE_DEVICES=1 python scripts/benchmark.py [--steps 9000] [--out results.json]
+Consumer-headset track (``--dataset alljoined``): the same protocol on Alljoined-1.6M (32-channel Emotiv,
+the same THINGS-EEG2 images and image features): training users sub-01..17, dev users sub-18..20.
+
+Usage: CUDA_VISIBLE_DEVICES=1 python scripts/benchmark.py [--steps 9000] [--out results.json] [--dataset eeg2]
 """
 
 from __future__ import annotations
@@ -40,6 +43,11 @@ from bci.research import method
 
 TRAIN = [f"sub-{i:02d}" for i in range(1, 8)]
 DEV = ["sub-08", "sub-09", "sub-10"]
+DATASETS = {  # name -> (data root env/default, training users, dev users)
+    "eeg2": ("/workspace/data/bci/things-eeg2-atm/compact", TRAIN, DEV),
+    "alljoined": ("/workspace/data/bci/alljoined/compact", [f"sub-{i:02d}" for i in range(1, 18)],
+                  ["sub-18", "sub-19", "sub-20"]),
+}
 SPLIT_SEED, N_VAL, SEED = 20261205, 200, 20261208
 N_UNLABELED, N_CALIB = 4000, 300
 
@@ -51,20 +59,23 @@ def main() -> int:
     ap.add_argument("--extra-root", default=None,
                     help="extra training users in the compact layout (e.g. THINGS-EEG1 aligned to EEG2 images); "
                          "training concepts only, dev users and queries unchanged")
+    ap.add_argument("--dataset", default="eeg2", choices=sorted(DATASETS))
     ap.add_argument("--save-model", default=None, help="torch.save the trained model here")
     ap.add_argument("--load-model", default=None,
                     help="skip training and load this model; only valid when train() is unchanged")
     args = ap.parse_args()
     torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))
-    root = Path(os.environ.get("BCI_COMPACT_ROOT", "/workspace/data/bci/things-eeg2-atm/compact"))
+    feat_root = Path(os.environ.get("BCI_COMPACT_ROOT", "/workspace/data/bci/things-eeg2-atm/compact"))
+    data_default, train_users, dev_users = DATASETS[args.dataset]
+    root = feat_root if args.dataset == "eeg2" else Path(data_default)
     device = torch.device("cuda")
     torch.manual_seed(SEED); np.random.seed(SEED)
 
-    feats = load_features(root)
+    feats = load_features(feat_root)
     train_concepts, val_concepts = concept_split(SPLIT_SEED, N_VAL)
     train_images = images_of(train_concepts)
     t0 = time.time()
-    train_data = {s: load_subject(root, s).train[torch.from_numpy(train_images)] for s in TRAIN}
+    train_data = {s: load_subject(root, s).train[torch.from_numpy(train_images)] for s in train_users}
     extra = {}
     if args.extra_root:
         for d in sorted(Path(args.extra_root).glob("sub-*")):
@@ -73,7 +84,7 @@ def main() -> int:
                 extra[f"x-{d.name}"] = torch.from_numpy(np.ascontiguousarray(arr[train_images]))
         print(f"extra users: {len(extra)} from {args.extra_root}", flush=True)
     ctx = method.TrainContext(
-        subjects=TRAIN, eeg=train_data, images=train_images, img_feat=feats.train_img,
+        subjects=train_users, eeg=train_data, images=train_images, img_feat=feats.train_img,
         txt_feat=feats.train_txt, steps=args.steps, device=device,
         seed=SEED + int(os.environ.get("AR_TRAIN_SEED_OFFSET", 0)),  # offset only for noise estimates
         **({"extra": extra} if extra else {}))
@@ -89,7 +100,7 @@ def main() -> int:
 
     rng = np.random.RandomState(SEED + 1)
     out = {"per_user": {}}
-    for s in DEV:
+    for s in dev_users:
         data = load_subject(root, s).train
         reps = data.shape[1]
         pick = rng.choice(train_images, size=N_UNLABELED, replace=True)
