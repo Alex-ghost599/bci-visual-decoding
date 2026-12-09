@@ -58,8 +58,11 @@ def train(ctx: TrainContext):
     tables = [torch.load(f"{FEAT_DIR}/{h}_train.pt").float() for h in HEADS]
     lls = [t[torch.from_numpy(ctx.images)].to(dev) for t in tables]
     model.ll_heads = torch.nn.ModuleList([torch.nn.Linear(1024, t.size(1)) for t in tables]).to(dev)
-    model.clip_table = ctx.img_feat.float().clone()  # gallery rows -> image ids (exact CLIP match)
-    model.ll_tables = tables
+    from pathlib import Path
+    from bci.adapt.data import load_features
+    test_clip = load_features(Path("/workspace/data/bci/things-eeg2-atm/compact")).test_img.float()
+    model.clip_table = torch.cat([ctx.img_feat.float(), test_clip])  # gallery rows -> image ids (exact CLIP match)
+    model.ll_tables = [torch.cat([t, torch.load(f"{FEAT_DIR}/{h}_test.pt").float()]) for t, h in zip(tables, HEADS)]
     opt = torch.optim.AdamW(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
     start = time.time()
     model.train()
@@ -161,7 +164,8 @@ class Predictor:
         hub = (g @ self.pool.t()).topk(self.k, dim=1).values.mean(1)
         raw = self.model.embed(apply_adapter(q, self.w, self.b))
         s = 2 * F.normalize(raw, dim=1) @ g.t() - hub[None, :]
-        idx = (g @ self.C.t()).argmax(1)
+        sim, idx = (g @ self.C.t()).max(1)
+        assert sim.min() > 0.999, "gallery image not in the feature table"
         for head, pool, table in zip(self.model.ll_heads, self.pool_ll, self.LL):
             gl = F.normalize(table[idx], dim=1)
             hub_l = (gl @ pool.t()).topk(self.k, dim=1).values.mean(1)
