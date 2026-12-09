@@ -183,6 +183,13 @@ does not matter; neither does image diversity (V-img-k7).
 | AJ1-extra | depth 4 + Alljoined users as half the instances (zero-filled to 63 slots) | 5.49 | 5.10 | 5.88 | discard (-0.88); rerun with input clipping queued (AJ1-clip) |
 | AJ1-extra-2x | same, 18000 steps (in-domain exposure matched to 9000) | 6.41 | 5.82 | 7.00 | +0.52 vs L4-2x at the same steps, +0.04 vs the 9000-step best: neutral so far |
 | EEG1x-L4 | depth 4 + THINGS-EEG1 as extra users | 4.67 | 4.40 | 4.93 | discard (-1.70) |
+| L4-clip | depth 4 + 8-SD input clipping (EEG2 only) | 6.20 | 5.67 | 6.73 | neutral: clipping is only needed for Alljoined |
+| AJ1-clip-2x | Alljoined extra users, clipped, 18000 steps | 6.20 | 5.58 | 6.82 | neutral vs best (6.37) and vs unclipped (6.41) |
+
+**Gate G1 (cross-device trials follow the trial-count law): fails.** Alljoined adds ~3.8x trials (forecast up to
++1.2); realised gain at matched in-domain exposure is +0.04 / -0.17. Same pattern as THINGS-EEG1. Within one
+recording setup trials count; across setups they do not (yet). Caveat: Alljoined carries 2-4x less
+image-specific signal per trial (encoding r), so an SNR-weighted forecast is only about +0.3, close to noise.
 
 ## Alljoined-1.6M track (`--dataset alljoined`: train sub-01..17, dev sub-18..20, 32 channels)
 
