@@ -276,3 +276,15 @@ CLIP 0.053, low-level 0.039, both 0.058. Low-level features win at 40-120 ms (r 
 CLIP after 160 ms. Generative decoder (ENC-lin): CLIP 2.42/2.38 -> CLIP+LL 2.53/2.73; with temporal whitening
 2.70/2.70 -> 2.88/2.92. Network versions queued: LL-head (second contrastive head, scores summed), LL-aux (auxiliary
 loss only).
+
+| tag | change (on depth 4) | metric | zero | cal300 | Top-5 zero / cal | status |
+|---|---|---|---|---|---|---|
+| LL-aux | low-level head as auxiliary loss only | 6.66 | 6.25 | 7.07 | 18.4 / 20.8 | +0.29 (below +0.25 after rounding the best) |
+| **LL-head** | second contrastive head on low-level features; retrieval score = CLIP score + low-level score (each CSLS-corrected) | **8.16** | 7.12 | 9.20 | 22.8 / 26.5 | **+1.79**: replicate + LOSO-lite (sub-01/03/05/07) queued |
+
+Leakage check: the head trains on training concepts only; low-level features are computed from images alone
+(per-dimension z-scoring over all 16540 images, no EEG); gallery features come from the gallery images, which a
+deployed system has. Most of the gain is from scoring against the gallery's low-level features (aux-only +0.29).
+Queued: ResNet-50 stage heads (MH-r3, MH-ll-r3, MH-ll-r23, MH-ll-r1234).
+
+AJ1-shift-2x (7 EEG2 users + latency-aligned Alljoined, 18000 steps): 6.41 / 5.73 / 7.08, identical to unaligned.
