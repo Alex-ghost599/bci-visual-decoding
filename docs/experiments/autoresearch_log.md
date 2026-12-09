@@ -344,3 +344,10 @@ Target features (`scripts/vit_features.py`, mean-pooled patch tokens, no PCA): V
 and DINOv2-g L16 pending download. InternViT-6B (the paper's main target, L20/28/31) is downloaded but not run: its
 loader executes the repository's model code (`trust_remote_code`), which needs the user's go-ahead.
 Running now: SES-avail (main head ViT-H L10, + ResNet-50 stage 3, low-level), LOSO-lite.
+
+**SES-avail vs our best (ResNet stage-3 head), LOSO-lite** (`docs/experiments/loso_SESavail_vs_R3.md`): the ranking
+flips with the query regime. 80-repetition test averages (the paper's metric): SESAME recipe 34.1 vs ours 21.0
+(4/4 folds). Single trials: ours wins on every row and fold, test single Top-1 5.85 vs 4.69 (zero) and 7.43 vs 4.69
+(cal300; SESAME uses no calibration). SESAME trains on 4-repetition averages, we train on random 1-4 averages.
+Benchmark (averaged-query) rankings do not transfer to the deployment (single-trial) regime; evaluate every method
+on the full ladder (1 / 5 / 20 / 80 repetitions x 0 / 30 / 300 calibration trials).
