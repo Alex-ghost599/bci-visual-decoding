@@ -179,6 +179,7 @@ does not matter; neither does image diversity (V-img-k7).
 | SIZE-L2-rep1 | depth 2, seed 1 | 5.90 | 5.23 | 6.57 | depth 2 mean 6.17 < depth 4 mean 6.37: depth 4 stays |
 | SIZE-L4ff1024 | depth 4 + feed-forward 1024 | 6.31 | 5.88 | 6.73 | neutral vs depth 4 (6.37); not kept |
 | SIZE-L8 | depth 8 | 6.45 | 5.77 | 7.13 | neutral vs depth 4 (6.37): depth saturates at about 4 |
+| L4-2x | depth 4, 18000 steps | 5.89 | 5.23 | 6.55 | discard (-0.48): longer training overfits the 7 users at depth 4 |
 | AJ1-extra | depth 4 + Alljoined users as half the instances (zero-filled to 63 slots) | 5.49 | 5.10 | 5.88 | discard (-0.88); rerun with input clipping queued (AJ1-clip) |
 
 ## Alljoined-1.6M track (`--dataset alljoined`: train sub-01..17, dev sub-18..20, 32 channels)
