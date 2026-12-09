@@ -330,3 +330,17 @@ THINGS-EEG2 (test 80-repetition averages, no target-subject data): SVTL 35.3% (2
 variants; reproduce SESAME and evaluate it under our deployment protocol (single trial, zero-label + 300-trial
 calibration, no held-out checkpoint selection). Note SESAME's own appendix: its synthetic-subject gain is +14.9 at
 80 averaged repetitions but +1.2 at 5, and single trials are not reported.
+
+## SESAME reproduction (branch `ar/SES`, `src/bci/research/sesame.py`)
+
+Reimplemented from the paper (no code released): ATM trunk with shared subject token, 4-repetition training
+averages, stage 1 (50 epochs, SubjectMix, 113 images x 9 subjects), stage 2 (30 epochs, + 6 synthetic subjects per
+batch from matrix-normal mean ERPs + cohort residuals, cosine lr), five intermediate-layer heads, residual centring.
+v1 omits the concept-level loss and scalp rotations (together ~4 points in the paper's ablation). Our split holds out
+200 validation concepts (1454 training concepts vs the paper's 1489). Evaluated with `loso_confirm.py`: the
+80-repetition test column is the paper's metric; single-trial and zero/cal300 columns are ours.
+
+Target features (`scripts/vit_features.py`, mean-pooled patch tokens, no PCA): ViT-H-14 L10 done; ViT-bigG-14 L27
+and DINOv2-g L16 pending download. InternViT-6B (the paper's main target, L20/28/31) is downloaded but not run: its
+loader executes the repository's model code (`trust_remote_code`), which needs the user's go-ahead.
+Running now: SES-avail (main head ViT-H L10, + ResNet-50 stage 3, low-level), LOSO-lite.
