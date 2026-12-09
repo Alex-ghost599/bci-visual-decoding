@@ -123,3 +123,20 @@ Decomposition of the LOSO gain over the original baseline (single-trial val Top-
 
 The hypernetwork model is ahead at every calibration size (+0.3 to +0.9). With a fixed step, fewer
 than ~300 labelled trials were worse than no calibration; the scaled step fixes it.
+
+## Volume vs diversity (dev metric, baseline recipe 51f8048, single runs)
+
+"1 user's worth" = 16,540 images x 4 viewings. Disjoint: user s contributes only its own 1/k of the images.
+
+| run | users | images | trials | metric |
+|---|---|---|---|---|
+| V-k1-frac7 | 1 | 1/7 | 1/7 user's worth | 1.35 |
+| S-k1 | 1 | all | 1 user's worth | 2.34 |
+| V-eq-k2 | 2 | disjoint halves | 1 user's worth | 2.62 |
+| V-eq-k4 | 4 | disjoint quarters | 1 user's worth | 2.52 |
+| V-eq-k7 / -s1 | 7 | disjoint sevenths (2 partitions) | 1 user's worth | 2.30 / 2.47 |
+| V-img-k7 | 7 | the same 1/7 for all | 1 user's worth | 2.57 |
+| S-k7 (baseline) | 7 | all | 7 users' worth | 5.00 |
+
+At a fixed number of trials, neither more users nor more distinct images helps: new-user accuracy follows
+the trial count. Single-trial learning here is noise-limited.
