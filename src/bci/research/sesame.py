@@ -1,0 +1,188 @@
+"""SESAME reimplementation (Forest et al., arXiv 2612.12179), from the paper's description; no code was released.
+
+ATM trunk (electrode tokens, one transformer block, shared subject token, temporal + spatial conv stem) with several
+linear-residual projection heads, each aligned by multi-positive InfoNCE to mean-pooled patch tokens of one layer of
+a frozen vision model. Training data: per subject, the 4-repetition average of each training image.
+
+Stage 1 (50 epochs, constant lr): real trials, batches of 113 images x all training subjects, SubjectMix
+(x <- l x_s + (1 - l) x_s', l ~ Beta(0.5, 0.5), s' another subject, same image).
+Stage 2 (30 epochs, cosine lr to 1e-6, new heads at 3x lr): batches of 56 images x (all real subjects + 6 synthetic
+subjects). A synthetic trial is m~_v + c_i: c_i = cohort-mean residual of image i (trial minus that subject's mean
+ERP, averaged over subjects); m~_v = m_bar + alpha L_e Z L_t^T, a matrix-normal draw around the cohort mean ERP with
+spatial / temporal covariances from the subjects' mean-ERP deviations, scaled so E||G||^2 = mean_s ||D_s||^2.
+Test: per head, residual-centring vector u = mean_i e(m_bar + c_i) - mean_i t_i is subtracted from the normalised
+query embedding; cosine scores are summed over heads.
+
+Not implemented (v1): concept-level loss (-2.8 in the paper's ablation), scalp rotations (-1.2).
+"""
+
+from __future__ import annotations
+
+import math
+import time
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from bci.adapt.model import AdaptATMS
+
+FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
+STAGE1_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l20")
+STAGE2_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l31", "vith14_l10", "dinov2g_l16")
+MAIN = "internvit6b_l28"
+CFG = dict(epochs1=50, epochs2=30, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
+           aux_w=0.7, mix=True, centre=True, tau0=0.07)
+
+
+class Head(torch.nn.Module):
+    def __init__(self, d_in, d_out, dropout=0.5):
+        super().__init__()
+        self.lin = torch.nn.Linear(d_in, d_out)
+        self.res = torch.nn.Sequential(torch.nn.GELU(), torch.nn.Linear(d_out, d_out), torch.nn.Dropout(dropout))
+        self.norm = torch.nn.LayerNorm(d_out)
+        self.log_scale = torch.nn.Parameter(torch.tensor(math.log(1 / CFG["tau0"])))
+
+    def forward(self, h):
+        x = self.lin(h)
+        return self.norm(x + self.res(x))
+
+
+class SesameNet(torch.nn.Module):
+    def __init__(self, C, T, dims: dict):
+        super().__init__()
+        self.base = AdaptATMS(num_channels=C, seq_len=T, d_model=T, layers=1)  # ATM trunk, shared subject token
+        self.heads = torch.nn.ModuleDict({k: Head(1440, d) for k, d in dims.items()})
+
+    def trunk(self, x):
+        return self.base.atms.enc_eeg(self.base.tokens(x))  # (B, 1440)
+
+
+def load_table(name):
+    a = torch.load(f"{FEAT_DIR}/{name}_train.pt").float()
+    b = torch.load(f"{FEAT_DIR}/{name}_test.pt").float()
+    return torch.cat([a, b])  # rows: 16540 training images, then 200 test images
+
+
+def multi_positive_nce(e, t, img_of_trial, scale):
+    """e (n, d) trial embeddings, t (B, d) unique image targets, img_of_trial (n,) in [0, B)."""
+    e, t = F.normalize(e, dim=1), F.normalize(t, dim=1)
+    logits = scale * e @ t.t()
+    l1 = F.cross_entropy(logits, img_of_trial)
+    pos = F.one_hot(img_of_trial, t.size(0)).t().float()  # (B, n)
+    l2 = -(pos / pos.sum(1, keepdim=True) * F.log_softmax(logits.t(), dim=1)).sum(1).mean()
+    return (l1 + l2) / 2
+
+
+def train(ctx):
+    c, dev = CFG, ctx.device
+    torch.manual_seed(ctx.seed)
+    rng = np.random.RandomState(ctx.seed)
+    X = torch.stack([ctx.eeg[s].to(dev).float().mean(1).half() for s in ctx.subjects])  # (S, N, C, T) 4-rep averages
+    S, N, C, T = X.shape
+    m = X.float().mean(1)  # subject mean ERPs (S, C, T)
+    mbar = m.mean(0)
+    D = m - mbar
+    cbar = torch.zeros(N, C, T, device=dev, dtype=torch.half)
+    for i in range(0, N, 2048):
+        cbar[i : i + 2048] = (X[:, i : i + 2048].float() - m[:, None]).mean(0).half()
+    Se = torch.einsum("sct,sdt->cd", D, D); Se = Se / Se.trace() + 1e-4 * torch.eye(C, device=dev) / C
+    St = torch.einsum("sct,scu->tu", D, D); St = St / St.trace() + 1e-4 * torch.eye(T, device=dev) / T
+    Le, Lt = torch.linalg.cholesky(Se), torch.linalg.cholesky(St)
+    alpha = (D.pow(2).sum((1, 2)).mean()).sqrt()
+
+    names = sorted(set(STAGE1_HEADS) | set(STAGE2_HEADS))
+    tables = {k: load_table(k) for k in names}
+    tgt = {k: v[torch.from_numpy(ctx.images)].to(dev) for k, v in tables.items()}
+    model = SesameNet(C, T, {k: v.size(1) for k, v in tables.items()}).to(dev)
+    model.tables, model.clip_table = tables, None
+    from pathlib import Path
+    from bci.adapt.data import load_features
+    model.clip_table = torch.cat([ctx.img_feat.float(), load_features(Path("/workspace/data/bci/things-eeg2-atm/compact")).test_img.float()])
+
+    def batch_real(imgs):
+        rows = imgs.repeat(S)
+        subj = torch.arange(S, device=dev).repeat_interleave(imgs.numel())
+        x = X[subj, rows].float()
+        if c["mix"]:
+            other = (subj + torch.from_numpy(rng.randint(1, S, rows.numel())).to(dev)) % S
+            lam = torch.from_numpy(rng.beta(0.5, 0.5, rows.numel())).float().to(dev)[:, None, None]
+            x = lam * x + (1 - lam) * X[other, rows].float()
+        return x, torch.arange(imgs.numel(), device=dev).repeat(S)
+
+    def batch_syn(imgs):
+        G = alpha * Le @ torch.randn(c["n_syn"], C, T, device=dev) @ Lt.t()  # (V, C, T)
+        x = (mbar + G)[:, None] + cbar[imgs].float()[None]  # (V, B, C, T)
+        return x.flatten(0, 1), torch.arange(imgs.numel(), device=dev).repeat(c["n_syn"])
+
+    def run_stage(heads, epochs, n_img, synthetic, new_heads):
+        params = [{"params": list(model.base.parameters()), "lr": c["lr"]}]
+        for k in heads:
+            params.append({"params": list(model.heads[k].parameters()), "lr": c["lr"] * (c["new_head_lr"] if k in new_heads else 1.0)})
+        base_lr = [g["lr"] for g in params]
+        opt = torch.optim.AdamW(params, weight_decay=c["wd"])
+        steps = epochs * (N // n_img)
+        for step in range(steps):
+            if synthetic:  # cosine to lr_end
+                f = 0.5 * (1 + math.cos(math.pi * step / steps))
+                for g, b in zip(opt.param_groups, base_lr):
+                    g["lr"] = c["lr_end"] + (b - c["lr_end"]) * f
+            imgs = torch.from_numpy(rng.choice(N, n_img, replace=False)).to(dev)
+            x, idx = batch_real(imgs)
+            if synthetic:
+                xs, ids = batch_syn(imgs)
+                x, idx = torch.cat([x, xs]), torch.cat([idx, ids])
+            h = model.trunk(x)
+            loss = 0.0
+            for k in heads:
+                w = 1.0 if k == MAIN else c["aux_w"]
+                hd = model.heads[k]
+                loss = loss + w * multi_positive_nce(hd(h), tgt[k][imgs], idx, hd.log_scale.exp().clamp(max=100))
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step()
+            if step % 1000 == 0:
+                print(f"{'stage2' if synthetic else 'stage1'} step {step}/{steps} loss {loss.item():.3f}", flush=True)
+
+    t0 = time.time()
+    model.train()
+    run_stage(STAGE1_HEADS, c["epochs1"], c["img1"], False, ())
+    run_stage(STAGE2_HEADS, c["epochs2"], c["img2"], True, tuple(k for k in STAGE2_HEADS if k not in STAGE1_HEADS))
+    model.eval()
+    model.test_heads = STAGE2_HEADS
+    model.u = {}
+    if c["centre"]:  # residual-centring vector per head
+        with torch.no_grad():
+            acc = {k: 0.0 for k in STAGE2_HEADS}
+            for i in range(0, N, 1024):
+                h = model.trunk(mbar[None] + cbar[i : i + 1024].float())
+                for k in STAGE2_HEADS:
+                    acc[k] = acc[k] + F.normalize(model.heads[k](h), dim=1).sum(0)
+            for k in STAGE2_HEADS:
+                model.u[k] = acc[k] / N - F.normalize(tgt[k], dim=1).mean(0)
+    print(f"trained SESAME ({c['epochs1']}+{c['epochs2']} epochs) in {time.time() - t0:.0f}s", flush=True)
+    return model
+
+
+class Predictor:
+    def __init__(self, model, device):
+        self.m = model
+        self.C = F.normalize(model.clip_table.to(device), dim=1)
+        self.T = {k: model.tables[k].to(device) for k in model.test_heads}
+
+    @torch.no_grad()
+    def scores(self, q, gallery):
+        sim, idx = (F.normalize(gallery, dim=1) @ self.C.t()).max(1)
+        assert sim.min() > 0.999, "gallery image not in the feature table"
+        h = self.m.trunk(q)
+        s = 0.0
+        for k in self.m.test_heads:
+            e = F.normalize(self.m.heads[k](h), dim=1)
+            if k in self.m.u:
+                e = e - self.m.u[k]
+            s = s + F.normalize(e, dim=1) @ F.normalize(self.T[k][idx], dim=1).t()
+        return s
+
+
+def adapt(model, unlabeled, calib, device):
+    return Predictor(model, device)  # SESAME uses no target-subject data; calibration is ignored (v1)
