@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Autoresearch queue: runs lines of $Q ("<checkout dir> <tag> [harness args...]") with at most
-# $PER_GPU jobs per GPU in $GPUS. Idempotent (ar_run.sh skips finished tags); one instance via flock.
+# $PER_GPU jobs per GPU in $GPUS, and at most one heavy job per GPU (--dataset alljoined or --extra-root:
+# 30-45 GB each, two of them do not fit on one 80 GB card). Idempotent (ar_run.sh skips finished tags); one instance via flock.
 set -uo pipefail
 OUT=/workspace/data/bci/autoresearch
 Q=${Q:-$OUT/queue.txt}
@@ -19,16 +20,19 @@ while true; do
     grep -q Traceback "$OUT/$tag.log" 2>/dev/null && continue
     # evaluation-only jobs wait for the model they load
     if [[ " $args " =~ \ --load-model\ ([^ ]+) ]] && [ ! -f "${BASH_REMATCH[1]}" ]; then continue; fi
+    heavy=0; [[ " $args " =~ \ --(dataset\ alljoined|extra-root)\  ]] && heavy=1
     for g in $GPUS; do
-      n=0
+      n=0; nh=0
       for f in "$OUT"/.running/*; do
         [ -f "$f" ] || continue
-        read -r pid gg < "$f"
-        if kill -0 "$pid" 2>/dev/null; then [ "$gg" = "$g" ] && n=$((n + 1)); else rm -f "$f"; fi
+        read -r pid gg hh < "$f"
+        if kill -0 "$pid" 2>/dev/null; then
+          [ "$gg" = "$g" ] && { n=$((n + 1)); [ "${hh:-0}" = 1 ] && nh=$((nh + 1)); }
+        else rm -f "$f"; fi
       done
-      if [ "$n" -lt "$PER_GPU" ]; then
+      if [ "$n" -lt "$PER_GPU" ] && [ $((heavy * nh)) -eq 0 ]; then
         AR_ARGS="$args" setsid bash "$REPO/scripts/ar_run.sh" "$dir" "$g" "$tag" < /dev/null > /dev/null 2>&1 9>&- &
-        echo "$! $g" > "$OUT/.running/$tag"
+        echo "$! $g $heavy" > "$OUT/.running/$tag"
         echo "$(date -u +%FT%TZ) started $tag on gpu $g"
         break
       fi
