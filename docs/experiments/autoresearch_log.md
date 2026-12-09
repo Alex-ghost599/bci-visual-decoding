@@ -201,3 +201,22 @@ image-specific signal per trial (encoding r), so an SNR-weighted forecast is onl
 
 Signal check (CLIP -> EEG ridge encoding r, 4-viewing averages, 0-0.5 s): THINGS-EEG2 0.07-0.11 (0.10 on the same
 32 channels), Alljoined 0.02-0.07. The consumer recordings carry 2-4x less image-specific signal per trial.
+
+## Generative decoder (ENC-lin, branch `ar/ENC-lin`; trains in 5 s)
+
+Ridge encoding model CLIP -> grand-average evoked response (7 users, held-out r 0.056), single trials scored by a
+matched filter in the new user's noise-whitened space (Kronecker space x time covariance of the 4000 unlabelled
+trials, no labels). Calibration: per-user ridge update shrunk to the shared weights, strength by 3-fold retrieval.
+
+| variant | zero | cal300 |
+|---|---|---|
+| no whitening | 1.12 | 1.05 |
+| spatial only | 1.13 | 0.97 |
+| temporal only | 2.50 | 2.48 |
+| space x time (default) | 2.40 | 2.30 |
+| default, 50-500 ms | 2.38 | 2.70 |
+| default, 40 ms bins | 2.47 | 2.38 |
+| default, shrinkage 0.5 | 2.57 | 2.47 |
+
+Reading: label-free temporal noise whitening doubles a likelihood decoder (P4 holds for generative scoring), but
+a linear encoding model caps near 2.5%, far below the contrastive network (6.1 zero-label). Side branch; not pursued.
