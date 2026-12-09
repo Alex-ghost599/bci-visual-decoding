@@ -38,7 +38,8 @@ class TrainContext:
     extra: dict | None = None  # optional extra users: name -> (n_images, 1, C, T), rows aligned with images
 
 
-LL_PATH = "/workspace/data/bci/things-eeg2-atm/features/lowlevel_train.pt"
+FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
+HEADS = ("lowlevel", "resnet50_l3")  # extra target spaces: one contrastive head each, scores summed
 CFG = dict(ll_w=1.0, ll_beta=1.0, groups=8, ctx_n=256, rank=8, inst_p=0.0, inst_eps=0.3, inst_gain=0.1, batch=512, lr=3e-4, wd=0.01, warmup=0.05, alpha=0.99, recon=1.0, patch=25, ratio=0.5, clip=1.0)
 
 
@@ -54,11 +55,11 @@ def train(ctx: TrainContext):
     model = AdaptATMS(num_channels=eeg.shape[3], seq_len=eeg.shape[4], d_model=eeg.shape[4], layers=4).to(dev)
     model.hyper = HyperAdapter(eeg.shape[3], c["rank"]).to(dev)
     # second target space: low-level image features (colour thumbnail, Gabor energy), strong at 40-160 ms
-    ll_table = torch.load(LL_PATH).float()
-    ll = ll_table[torch.from_numpy(ctx.images)].to(dev)
-    model.ll_head = torch.nn.Linear(1024, ll.size(1)).to(dev)
+    tables = [torch.load(f"{FEAT_DIR}/{h}_train.pt").float() for h in HEADS]
+    lls = [t[torch.from_numpy(ctx.images)].to(dev) for t in tables]
+    model.ll_heads = torch.nn.ModuleList([torch.nn.Linear(1024, t.size(1)) for t in tables]).to(dev)
     model.clip_table = ctx.img_feat.float().clone()  # gallery rows -> image ids (exact CLIP match)
-    model.ll_table = ll_table
+    model.ll_tables = tables
     opt = torch.optim.AdamW(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
     start = time.time()
     model.train()
@@ -83,7 +84,8 @@ def train(ctx: TrainContext):
         x = x + torch.einsum("bij,bjt->bit", w.repeat_interleave(per, 0), x) + b.repeat_interleave(per, 0)[:, :, None]
         emb = model.embed(x)
         loss = c["alpha"] * clip_loss(emb, img[rows], model.logit_scale) + (1 - c["alpha"]) * clip_loss(emb, txt[rows], model.logit_scale)
-        loss = loss + c["ll_w"] * clip_loss(model.ll_head(emb), ll[rows], model.logit_scale)
+        for head, ll in zip(model.ll_heads, lls):
+            loss = loss + c["ll_w"] * clip_loss(head(emb), ll[rows], model.logit_scale)
         if c["recon"] > 0:
             m = patch_mask(x.size(0), x.size(1), x.size(2), c["patch"], c["ratio"], gen, dev)
             loss = loss + c["recon"] * masked_recon_loss(model, x, m)
@@ -146,9 +148,9 @@ class Predictor:
         with torch.no_grad():
             raw = torch.cat([self.model.embed(apply_adapter(u.to(device), self.w, self.b)) for u in unlabeled.split(1000)])
             self.pool = F.normalize(raw, dim=1)
-            self.pool_ll = F.normalize(self.model.ll_head(raw), dim=1)
+            self.pool_ll = [F.normalize(h(raw), dim=1) for h in self.model.ll_heads]
             self.C = F.normalize(model.clip_table.to(device), dim=1)
-            self.LL = model.ll_table.to(device)
+            self.LL = [t.to(device) for t in model.ll_tables]
 
     def _emb(self, x):
         return F.normalize(self.model.embed(apply_adapter(x, self.w, self.b)), dim=1)
@@ -159,9 +161,12 @@ class Predictor:
         hub = (g @ self.pool.t()).topk(self.k, dim=1).values.mean(1)
         raw = self.model.embed(apply_adapter(q, self.w, self.b))
         s = 2 * F.normalize(raw, dim=1) @ g.t() - hub[None, :]
-        gl = F.normalize(self.LL[(g @ self.C.t()).argmax(1)], dim=1)
-        hub_l = (gl @ self.pool_ll.t()).topk(self.k, dim=1).values.mean(1)
-        return s + CFG["ll_beta"] * (2 * F.normalize(self.model.ll_head(raw), dim=1) @ gl.t() - hub_l[None, :])
+        idx = (g @ self.C.t()).argmax(1)
+        for head, pool, table in zip(self.model.ll_heads, self.pool_ll, self.LL):
+            gl = F.normalize(table[idx], dim=1)
+            hub_l = (gl @ pool.t()).topk(self.k, dim=1).values.mean(1)
+            s = s + CFG["ll_beta"] * (2 * F.normalize(head(raw), dim=1) @ gl.t() - hub_l[None, :])
+        return s
 
 
 def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
