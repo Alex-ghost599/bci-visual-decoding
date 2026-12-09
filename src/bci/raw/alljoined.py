@@ -33,7 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bci.raw.preprocess import _atomic_json, _atomic_save
+from bci.raw.preprocess import _atomic_json, _atomic_save, _mvnn
 from bci.raw.things_eeg1 import eeg2_training_names
 
 N_REPS_TRAIN = 4
@@ -84,13 +84,20 @@ def process_subject(root: str, sub: str, names: list[str], out: str) -> str:
     meta = pd.read_parquet(src / "experiment_metadata_categories.parquet")
     meta = meta[~meta["dropped"].astype(bool)]
     out_dir.mkdir(parents=True, exist_ok=True)
-    info = {}
+    info, w = {"whitening": "release MVNN"}, None
     for part, fname in (("stim_train", "training"), ("stim_test", "test")):
         d = load_restricted(src / f"preprocessed_eeg_{fname}_flat.npy")
         x = d["preprocessed_eeg_data"]
         m = meta[meta["partition"] == part]
         if len(m) != len(x):
             raise RuntimeError(f"{sub} {part}: {len(x)} trials vs {len(m)} metadata rows")
+        if part == "stim_train" and np.median(x[:2000].std(axis=(1, 2))) < 1e-3:
+            # some release files (sub-08) are in volts without MVNN: whiten them like the others,
+            # fitted on training trials only
+            w = _mvnn(x * 1e6, np.random.RandomState(0))
+            info["whitening"] = "ours (release file in volts without MVNN)"
+        if w is not None:
+            x = np.einsum("ij,njt->nit", w, x * 1e6)
         if part == "stim_train":
             idx = image_index(m, names)
             if len(set(idx.tolist())) != len(names):
