@@ -299,3 +299,15 @@ average Top-1 12.5 -> 28.5 / 21.0 -> 34.0.
 
 AJ2-lab-2x (Alljoined main + unaligned lab users, 18000 steps): 1.29 / 1.20 / 1.38 (aligned: 1.45).
 AJ2-shift-2x (aligned): 1.45 / 1.30 / 1.60. AJ2-labonly-shift (lab only, zero-shot to the consumer headset): 0.92.
+
+LOSO-lite, LL-head vs depth 4 (4 folds: sub-01/03/05/07; `docs/experiments/loso_LL_vs_L4.md`): every fold better on
+every Top-1 row. LL-head is confirmed; superseded below before merging.
+
+| tag | heads | metric | zero | cal300 | Top-5 zero / cal | status |
+|---|---|---|---|---|---|---|
+| MH-ll-r3-rep1 | low-level + ResNet-50 stage 3, seed 1 | 9.82 | 8.75 | 10.90 | 25.8 / 30.3 | mean 9.97 |
+| **MH-r3** | ResNet-50 stage 3 only | **10.14** | 9.23 | 11.05 | 25.7 / 29.9 | equal to two heads, simpler: replicate + LOSO-lite queued |
+
+Feature screen (`scripts/screen_features.py`; held-out encoding r of the grand average): best single layers are
+ResNet-50 stage 3 (0.056), ViT-B/16 blocks 9/12 (0.055), CLIP ViT-H final (0.053), ConvNeXt-T stage 3 (0.053);
+early layers win at 80-160 ms (0.16-0.17 vs CLIP 0.11), late layers match CLIP at 200-400 ms.
