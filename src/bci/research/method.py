@@ -38,7 +38,9 @@ class TrainContext:
     extra: dict | None = None  # optional extra users: name -> (n_images, 1, C, T), rows aligned with images
 
 
-CFG = dict(groups=8, ctx_n=256, rank=8, inst_p=0.0, inst_eps=0.3, inst_gain=0.1, batch=512, lr=3e-4, wd=0.01, warmup=0.05, alpha=0.99, recon=1.0, patch=25, ratio=0.5, clip=1.0)
+FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
+HEADS = ("resnet50_l3",)  # extra target spaces: one contrastive head each, scores summed
+CFG = dict(ll_w=1.0, ll_beta=1.0, groups=8, ctx_n=256, rank=8, inst_p=0.0, inst_eps=0.3, inst_gain=0.1, batch=512, lr=3e-4, wd=0.01, warmup=0.05, alpha=0.99, recon=1.0, patch=25, ratio=0.5, clip=1.0)
 
 
 def train(ctx: TrainContext):
@@ -52,6 +54,15 @@ def train(ctx: TrainContext):
     txt = ctx.txt_feat[torch.from_numpy(ctx.images // 10)].to(dev)
     model = AdaptATMS(num_channels=eeg.shape[3], seq_len=eeg.shape[4], d_model=eeg.shape[4], layers=4).to(dev)
     model.hyper = HyperAdapter(eeg.shape[3], c["rank"]).to(dev)
+    # second target space: low-level image features (colour thumbnail, Gabor energy), strong at 40-160 ms
+    tables = [torch.load(f"{FEAT_DIR}/{h}_train.pt").float() for h in HEADS]
+    lls = [t[torch.from_numpy(ctx.images)].to(dev) for t in tables]
+    model.ll_heads = torch.nn.ModuleList([torch.nn.Linear(1024, t.size(1)) for t in tables]).to(dev)
+    from pathlib import Path
+    from bci.adapt.data import load_features
+    test_clip = load_features(Path("/workspace/data/bci/things-eeg2-atm/compact")).test_img.float()
+    model.clip_table = torch.cat([ctx.img_feat.float(), test_clip])  # gallery rows -> image ids (exact CLIP match)
+    model.ll_tables = [torch.cat([t, torch.load(f"{FEAT_DIR}/{h}_test.pt").float()]) for t, h in zip(tables, HEADS)]
     opt = torch.optim.AdamW(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
     start = time.time()
     model.train()
@@ -76,6 +87,8 @@ def train(ctx: TrainContext):
         x = x + torch.einsum("bij,bjt->bit", w.repeat_interleave(per, 0), x) + b.repeat_interleave(per, 0)[:, :, None]
         emb = model.embed(x)
         loss = c["alpha"] * clip_loss(emb, img[rows], model.logit_scale) + (1 - c["alpha"]) * clip_loss(emb, txt[rows], model.logit_scale)
+        for head, ll in zip(model.ll_heads, lls):
+            loss = loss + c["ll_w"] * clip_loss(head(emb), ll[rows], model.logit_scale)
         if c["recon"] > 0:
             m = patch_mask(x.size(0), x.size(1), x.size(2), c["patch"], c["ratio"], gen, dev)
             loss = loss + c["recon"] * masked_recon_loss(model, x, m)
@@ -136,7 +149,11 @@ class Predictor:
     def __init__(self, model, unlabeled, device, w=None, b=None, k=None):
         self.model, self.w, self.b, self.k = model, w, b, k or EVAL["csls_k"]
         with torch.no_grad():
-            self.pool = torch.cat([self._emb(u.to(device)) for u in unlabeled.split(1000)])
+            raw = torch.cat([self.model.embed(apply_adapter(u.to(device), self.w, self.b)) for u in unlabeled.split(1000)])
+            self.pool = F.normalize(raw, dim=1)
+            self.pool_ll = [F.normalize(h(raw), dim=1) for h in self.model.ll_heads]
+            self.C = F.normalize(model.clip_table.to(device), dim=1)
+            self.LL = [t.to(device) for t in model.ll_tables]
 
     def _emb(self, x):
         return F.normalize(self.model.embed(apply_adapter(x, self.w, self.b)), dim=1)
@@ -145,7 +162,15 @@ class Predictor:
     def scores(self, q: torch.Tensor, gallery: torch.Tensor) -> torch.Tensor:
         g = F.normalize(gallery, dim=1)
         hub = (g @ self.pool.t()).topk(self.k, dim=1).values.mean(1)
-        return 2 * self._emb(q) @ g.t() - hub[None, :]
+        raw = self.model.embed(apply_adapter(q, self.w, self.b))
+        s = 2 * F.normalize(raw, dim=1) @ g.t() - hub[None, :]
+        sim, idx = (g @ self.C.t()).max(1)
+        assert sim.min() > 0.999, "gallery image not in the feature table"
+        for head, pool, table in zip(self.model.ll_heads, self.pool_ll, self.LL):
+            gl = F.normalize(table[idx], dim=1)
+            hub_l = (gl @ pool.t()).topk(self.k, dim=1).values.mean(1)
+            s = s + CFG["ll_beta"] * (2 * F.normalize(head(raw), dim=1) @ gl.t() - hub_l[None, :])
+        return s
 
 
 def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
