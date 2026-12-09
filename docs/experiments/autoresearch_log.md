@@ -174,3 +174,5 @@ does not matter; neither does image diversity (V-img-k7).
 | SIZE-ff1024 | feed-forward width 256 -> 1024 | 5.61 | 4.87 | 6.35 | discard |
 | SIZE-L2 | encoder depth 2 | 6.44 | 5.85 | 7.03 | replicate queued |
 | SIZE-L4-rep1 | depth 4, seed 1 | 6.44 | 5.72 | 7.17 | **keep** depth 4: mean 6.37 vs 5.81 (+0.55); capacity binds |
+| TW-a10 | per-user temporal whitening (Kronecker, 10% shrinkage), depth 1 | 5.27 | 4.62 | 5.92 | discard |
+| TW-a50 | same, 50% shrinkage | 5.65 | 4.83 | 6.47 | discard: weaker whitening is less bad; P2/P4 as temporal whitening rejected |
