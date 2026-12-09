@@ -245,3 +245,34 @@ shift; per user 40-64 ms over 6 users). Peak widths 320 vs 336 ms: a constant de
 lower Alljoined SNR is not a timing-jitter effect. Both releases are epoched from stimulus onset, so the delay is
 in the recording chain (consistent with Emotiv timestamp latency). Latency-aligned reruns (lag 14 samples):
 AJ1-shift-2x, X3-shift-aj-2x, AJ2-shift-2x, AJ2-labonly-shift.
+
+## Exchange-rate test: 3 lab users (+ all Alljoined users), depth 4, clipping
+
+| tag | training data | steps | metric | zero | cal300 |
+|---|---|---|---|---|---|
+| X3-base | 3 EEG2 users | 9000 | 4.75 | 4.35 | 5.15 |
+| X3-base-2x | 3 EEG2 users | 18000 | 4.21 | 4.10 | 4.32 |
+| X3-aj-2x | 3 EEG2 + 20 Alljoined (half the instances), unaligned | 18000 | 4.09 | 3.62 | 4.57 |
+| X3-shift-aj-2x | same, Alljoined shifted 56 ms earlier | 18000 | 4.47 | 4.02 | 4.92 |
+
+Alignment is worth +0.38; aligned consumer data is +0.26 over lab-only at the same steps but -0.28 below lab-only
+at its best step count. Overtraining confounds matched-exposure comparisons; consumer trials still do not add
+measurable lab-equivalent trials.
+
+## Noise ceiling (`scripts/noise_ceiling.py`, test set, descriptive)
+
+200-way single-trial template matching with leave-one-out 79-repeat templates in the subject's whitened space:
+sub-01..10 = 14.9, 11.3, 21.8, 22.0, 12.5, 20.2, 21.2, 36.8, 7.4, 32.5 (mean 20.1). On the 32 Alljoined
+electrodes: sub-01 19.8, sub-08 47.7 (higher than 63 channels: the 3150-dim whitening is under-estimated, so these
+are lower bounds). Our model's test single-trial Top-1 is 3.6 (zero) / 4.5 (cal300): single trials carry 4-5x more
+image information than we extract. With CLIP-predicted templates a linear decoder gets 2.5: the bottleneck is
+predicting each image's evoked response, not single-trial noise.
+
+## Target space: low-level image features (`scripts/lowlevel_features.py`)
+
+454 hand-crafted features per image (opponent-colour 8x8 thumbnail, Gabor energy 4 scales x 4 orientations x 4x4
+grid, global luminance/contrast/colourfulness). Ridge encoding of the 7-user grand average, held-out r:
+CLIP 0.053, low-level 0.039, both 0.058. Low-level features win at 40-120 ms (r 0.158 vs 0.111 at 80-120 ms),
+CLIP after 160 ms. Generative decoder (ENC-lin): CLIP 2.42/2.38 -> CLIP+LL 2.53/2.73; with temporal whitening
+2.70/2.70 -> 2.88/2.92. Network versions queued: LL-head (second contrastive head, scores summed), LL-aux (auxiliary
+loss only).
