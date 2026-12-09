@@ -178,3 +178,15 @@ does not matter; neither does image diversity (V-img-k7).
 | TW-a50 | same, 50% shrinkage | 5.65 | 4.83 | 6.47 | discard: weaker whitening is less bad; P2/P4 as temporal whitening rejected |
 | SIZE-L2-rep1 | depth 2, seed 1 | 5.90 | 5.23 | 6.57 | depth 2 mean 6.17 < depth 4 mean 6.37: depth 4 stays |
 | SIZE-L4ff1024 | depth 4 + feed-forward 1024 | 6.31 | 5.88 | 6.73 | neutral vs depth 4 (6.37); not kept |
+| SIZE-L8 | depth 8 | 6.45 | 5.77 | 7.13 | neutral vs depth 4 (6.37): depth saturates at about 4 |
+| AJ1-extra | depth 4 + Alljoined users as half the instances (zero-filled to 63 slots) | 5.49 | 5.10 | 5.88 | discard (-0.88); rerun with input clipping queued (AJ1-clip) |
+
+## Alljoined-1.6M track (`--dataset alljoined`: train sub-01..17, dev sub-18..20, 32 channels)
+
+| tag | change | metric | zero | cal300 | note |
+|---|---|---|---|---|---|
+| AJ-base | current best (depth 4) | 0.54 | 0.53 | 0.55 | chance: training collapsed |
+| AJ-clip | + clip inputs at 8 SD per user | 1.39 | 1.33 | 1.45 | collapse fixed: heavy-tailed artefacts (p99.9 = 18 SD vs 8 in EEG2) were corrupting BatchNorm statistics |
+
+Signal check (CLIP -> EEG ridge encoding r, 4-viewing averages, 0-0.5 s): THINGS-EEG2 0.07-0.11 (0.10 on the same
+32 channels), Alljoined 0.02-0.07. The consumer recordings carry 2-4x less image-specific signal per trial.
