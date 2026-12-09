@@ -154,3 +154,18 @@ its variance (covariance between viewings of the same image), i.e. single-trial 
 neighbours' image-specific responses can add at most 2 x 0.37% = 0.74% of the variance, so perfect removal
 cannot change single-trial decoding materially. **P5 dropped; gate G2's neighbour arm fails.** The other
 99.6% is background activity, structured in space and time: spatio-temporal whitening (TW-*) is queued.
+
+## Trial-count law (S0.1; `scripts/fit_volume_law.py`, `docs/experiments/volume_law.json`)
+
+28 runs of the baseline recipe: users {1, 2, 3, 4, 7} x total trials {1/7 ... 7} user-worths, seeds where
+cheap. Fit: acc = 2.71 + 0.61 [0.52, 0.70] log2(trials) + 0.06 [-0.08, 0.19] log2(users), rmse 0.30;
+quadratic term in log2(trials) +0.09 (slightly accelerating). At a fixed trial count the number of users
+does not matter; neither does image diversity (V-img-k7).
+
+## S0 structural and size candidates (on the current best, dev metric; best = 5.79 / 5.83)
+
+| tag | change | metric | zero | cal300 | status |
+|---|---|---|---|---|---|
+| SRC-r8 | shared 8-source space after the per-user adapter | 0.52 | 0.53 | 0.50 | crash (training collapsed to chance) |
+| SRC-r16 | shared 16-source space | 5.47 | 5.15 | 5.80 | discard |
+| SIZE-L4 | encoder depth 1 -> 4 layers | **6.29** | 5.78 | 6.80 | above +0.25: replicate queued (SIZE-L4-rep1) |
