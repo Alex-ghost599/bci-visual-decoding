@@ -185,6 +185,7 @@ does not matter; neither does image diversity (V-img-k7).
 | EEG1x-L4 | depth 4 + THINGS-EEG1 as extra users | 4.67 | 4.40 | 4.93 | discard (-1.70) |
 | L4-clip | depth 4 + 8-SD input clipping (EEG2 only) | 6.20 | 5.67 | 6.73 | neutral: clipping is only needed for Alljoined |
 | AJ1-clip-2x | Alljoined extra users, clipped, 18000 steps | 6.20 | 5.58 | 6.82 | neutral vs best (6.37) and vs unclipped (6.41) |
+| P6-n2n | P6: reconstruction target = mean of the other repeats (Noise2Noise), depth 4 | 6.48 | 6.08 | 6.87 | +0.11 (below +0.25) but zero-label +0.33 over the depth-4 mean: replicate queued as a near-miss |
 
 **Gate G1 (cross-device trials follow the trial-count law): fails.** Alljoined adds ~3.8x trials (forecast up to
 +1.2); realised gain at matched in-domain exposure is +0.04 / -0.17. Same pattern as THINGS-EEG1. Within one
