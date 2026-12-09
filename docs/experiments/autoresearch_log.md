@@ -288,3 +288,14 @@ deployed system has. Most of the gain is from scoring against the gallery's low-
 Queued: ResNet-50 stage heads (MH-r3, MH-ll-r3, MH-ll-r23, MH-ll-r1234).
 
 AJ1-shift-2x (7 EEG2 users + latency-aligned Alljoined, 18000 steps): 6.41 / 5.73 / 7.08, identical to unaligned.
+| LL-head-rep1 | seed 1 | 8.34 | 7.45 | 9.23 | 22.4 / 26.8 | **keep**: mean 8.25 vs 6.37 (+1.88); LOSO-lite running |
+| **MH-ll-r3** | heads: low-level + ResNet-50 stage 3 (512 PCA dims) | **10.11** | 9.15 | 11.07 | 26.1 / 30.3 | +3.74 over depth 4; replicate queued |
+
+Bug found and fixed (LL-head 75e81bc, MH-* fix commits): the gallery lookup table held training images only, so
+LOSO *test* galleries got the low-level features of the nearest training image. Dev-metric numbers were unaffected
+(the dev gallery is training-set images); the first two LOSO folds were discarded (`autoresearch/invalid/`) and rerun.
+Fixed fold sub-01 (test set, descriptive): single-trial Top-1 zero 3.00 -> 5.60, cal300 3.55 -> 6.30; 80-trial
+average Top-1 12.5 -> 28.5 / 21.0 -> 34.0.
+
+AJ2-lab-2x (Alljoined main + unaligned lab users, 18000 steps): 1.29 / 1.20 / 1.38 (aligned: 1.45).
+AJ2-shift-2x (aligned): 1.45 / 1.30 / 1.60. AJ2-labonly-shift (lab only, zero-shot to the consumer headset): 0.92.
