@@ -213,3 +213,9 @@ Of the ~5 M labelled static-image EEG trials, about **33% are consumer Emotiv** 
 > pickled numpy objects (~5.3 GB per subject, 107 GB in total); stimuli are named `repr_eeg2/images/NNNNN.jpg`
 > with THINGS-EEG2 `category_name` + `category_img_num`. Fetched by `scripts/fetch_alljoined.sh` via
 > hf-mirror.com (direct connections to huggingface.co time out here).
+
+**Cleanup 2026-12-09.** Deleted the Alljoined-1.6M release files (`alljoined/raw`, 100 GB) after all 20 users were
+converted and verified (`alljoined/compact`, 25 GB, is the working copy; `prepare_alljoined.sh` now exits once
+conversion is complete instead of refetching). Re-fetch with `scripts/fetch_alljoined.sh` if a re-conversion is ever
+needed. Also deleted the R0 sub-01 data variants (`realism/{causal,causal_whitened,offline,release}`, 10 GB;
+results kept in `docs/experiments/realism_gap_sub01.md`, regenerable with `scripts/run_r0_sub01.sh`).
