@@ -236,3 +236,12 @@ The dev metric said +0.55; LOSO says about +0.1 Top-1 and +0.7 Top-5. Depth 4 st
 is robustly better), but the dev metric overstates gains: its error includes which 3 users are dev users, not
 just the seed (+-0.15). **Protocol change:** from now on, a keep needs the replicate rule on the dev metric *and*
 a 4-fold LOSO-lite check (held-out sub-01, -03, -05, -07; paired with the current best) before it is final.
+
+## Alljoined response latency
+
+Per-time encoding r (CLIP -> 4-viewing average, ridge, 8 ms bins; EEG2 restricted to the 32 Alljoined electrodes):
+EEG2 half-max onset 72 ms, Alljoined 128 ms; best shift 56 ms (grand curves, shape correlation 0.96 after the
+shift; per user 40-64 ms over 6 users). Peak widths 320 vs 336 ms: a constant delay, not extra jitter, so the
+lower Alljoined SNR is not a timing-jitter effect. Both releases are epoched from stimulus onset, so the delay is
+in the recording chain (consistent with Emotiv timestamp latency). Latency-aligned reruns (lag 14 samples):
+AJ1-shift-2x, X3-shift-aj-2x, AJ2-shift-2x, AJ2-labonly-shift.
