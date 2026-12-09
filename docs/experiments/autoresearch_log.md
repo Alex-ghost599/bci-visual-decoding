@@ -181,6 +181,8 @@ does not matter; neither does image diversity (V-img-k7).
 | SIZE-L8 | depth 8 | 6.45 | 5.77 | 7.13 | neutral vs depth 4 (6.37): depth saturates at about 4 |
 | L4-2x | depth 4, 18000 steps | 5.89 | 5.23 | 6.55 | discard (-0.48): longer training overfits the 7 users at depth 4 |
 | AJ1-extra | depth 4 + Alljoined users as half the instances (zero-filled to 63 slots) | 5.49 | 5.10 | 5.88 | discard (-0.88); rerun with input clipping queued (AJ1-clip) |
+| AJ1-extra-2x | same, 18000 steps (in-domain exposure matched to 9000) | 6.41 | 5.82 | 7.00 | +0.52 vs L4-2x at the same steps, +0.04 vs the 9000-step best: neutral so far |
+| EEG1x-L4 | depth 4 + THINGS-EEG1 as extra users | 4.67 | 4.40 | 4.93 | discard (-1.70) |
 
 ## Alljoined-1.6M track (`--dataset alljoined`: train sub-01..17, dev sub-18..20, 32 channels)
 
