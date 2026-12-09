@@ -176,3 +176,5 @@ does not matter; neither does image diversity (V-img-k7).
 | SIZE-L4-rep1 | depth 4, seed 1 | 6.44 | 5.72 | 7.17 | **keep** depth 4: mean 6.37 vs 5.81 (+0.55); capacity binds |
 | TW-a10 | per-user temporal whitening (Kronecker, 10% shrinkage), depth 1 | 5.27 | 4.62 | 5.92 | discard |
 | TW-a50 | same, 50% shrinkage | 5.65 | 4.83 | 6.47 | discard: weaker whitening is less bad; P2/P4 as temporal whitening rejected |
+| SIZE-L2-rep1 | depth 2, seed 1 | 5.90 | 5.23 | 6.57 | depth 2 mean 6.17 < depth 4 mean 6.37: depth 4 stays |
+| SIZE-L4ff1024 | depth 4 + feed-forward 1024 | 6.31 | 5.88 | 6.73 | neutral vs depth 4 (6.37); not kept |
