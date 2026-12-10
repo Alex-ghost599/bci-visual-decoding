@@ -471,3 +471,11 @@ cross-fitting / meta-training infrastructure.
 
 Why calibration hurts STACK: its calibration loss is summed over 5 heads, a 5x larger effective step than the
 single-head model where calibration helped. Queued: STACKc1 (loss averaged over heads), STACKc2 (+ lr 0.02).
+
+**STACK calibration fix confirmed (LOSO-lite):** averaging the calibration loss over the 5 heads (STACKc1) restores
+calibration: cal300 7.44 -> 8.87 (4/4). Also lowering the step size to 0.02 (STACKc2) gives cal300 9.04 (4/4 vs STACK),
+zero 8.15 (unchanged). **STACKc2 is the new overall best**: vs R3 zero +2.04 (4/4), cal300 +0.39 (3/4; single-trial
+gain with labels within noise), 80-rep 47.3 / 52.8 (zero / cal300). Ladder (n = 200, val single Top-1, m = 0 / 30 /
+100 / 300 / 1000): 8.1 / 7.5 / 7.4 / 8.5 / 9.3. Calibration still dips at 30-100 labels (-0.6 to -0.7), so a guard is
+needed (e.g. hold out part of the calibration set and keep the adapter only if it helps). Controls at chance: pairing
+shuffle 0.56-0.57, no-EEG 0.39-0.45 (chance 0.5).
