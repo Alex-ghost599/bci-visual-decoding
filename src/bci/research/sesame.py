@@ -207,7 +207,7 @@ def adapt(model, unlabeled, calib, device):
     for p in model.parameters():
         p.requires_grad_(False)
     model.eval()
-    opt = torch.optim.SGD([A], lr=0.05 * min(1.0, (x.size(0) / 300) ** 0.5))
+    opt = torch.optim.SGD([A], lr=0.02 * min(1.0, (x.size(0) / 300) ** 0.5))
     g = torch.Generator().manual_seed(0)
     for _ in range(50):
         i = torch.randperm(x.size(0), generator=g)[:256].to(device)
@@ -217,7 +217,7 @@ def adapt(model, unlabeled, calib, device):
             e = F.normalize(F.normalize(model.heads[k](h), dim=1) - u[k], dim=1)
             logits = e @ T[k][i].t() / CFG["tau0"]
             tgt = torch.arange(i.numel(), device=device)
-            loss = loss + (F.cross_entropy(logits, tgt) + F.cross_entropy(logits.t(), tgt)) / 2
+            loss = loss + (F.cross_entropy(logits, tgt) + F.cross_entropy(logits.t(), tgt)) / 2 / len(model.test_heads)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
