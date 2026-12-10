@@ -33,9 +33,49 @@ N_UNLABELED, N_CALIB = 4000, 300
 
 
 def topk(scores: torch.Tensor) -> tuple[float, float]:
+    """Top-1/Top-5 with pessimistic ties (a tie with the target counts against it), so constant or degenerate
+    scores land at or below chance instead of at 100%."""
     target = scores.diag()[:, None]
-    rank = (scores > target).sum(1)
+    rank = (scores >= target).sum(1) - 1
     return float((rank < 1).float().mean()), float((rank < 5).float().mean())
+
+
+def controls(method, model, held, feats, train_images, val_concepts, unlabeled, calib, device) -> dict:
+    """Course-brief controls; both should sit at chance (0.5 Top-1, 2.5 Top-5 for 200-way).
+    shuffle: the real predictor, but queries are scored against a permuted gallery order (wrong pairing).
+    no_eeg: every input from the new user (unlabelled pool, calibration trials, queries) replaced by Gaussian noise
+    with the user's per-(channel, time) standard deviation; calibration labels kept. Tests whether priors on the
+    image side (hubness correction, recentring, target means) alone produce above-chance retrieval."""
+    data, reps = held.train, held.train.shape[1]
+    sd = data[torch.from_numpy(train_images[:2000]), 0].float().std(0)
+    g = torch.Generator().manual_seed(SEED + 5)
+    noise = lambda shape: torch.randn(shape, generator=g) * sd
+    test_gal = feats.test_img.to(device)
+    perm = torch.randperm(200, generator=g)
+    out = {}
+    for track, c in (("zero", None), ("cal300", calib)):
+        for name in ("shuffle", "no_eeg"):
+            if name == "no_eeg":
+                u = noise(unlabeled.shape)
+                cc = None if c is None else (noise(c[0].shape), c[1])
+            else:
+                u, cc = unlabeled, c
+            with torch.enable_grad():
+                pred = method.adapt(model, u, cc, device)
+            with torch.no_grad():
+                v1 = []
+                for j in range(10):
+                    idx = torch.from_numpy(val_concepts * 10 + j)
+                    q = data[idx, j % reps].float() if name == "shuffle" else noise((len(idx),) + tuple(sd.shape))
+                    gal = feats.train_img[idx][perm] if name == "shuffle" else feats.train_img[idx]
+                    v1.append(topk(pred.scores(q.to(device), gal.to(device))))
+                q80 = held.test.float().mean(1) if name == "shuffle" else noise((200,) + tuple(sd.shape))
+                a1, a5 = topk(pred.scores(q80.to(device), test_gal[perm] if name == "shuffle" else test_gal))
+            out[f"{track}_{name}"] = {"val_single_top1": 100 * float(np.mean([v[0] for v in v1])),
+                                      "val_single_top5": 100 * float(np.mean([v[1] for v in v1])),
+                                      "test_avg80_top1": 100 * a1, "test_avg80_top5": 100 * a5}
+            print("control", track, name, json.dumps({k: round(v, 2) for k, v in out[f"{track}_{name}"].items()}), flush=True)
+    return out
 
 
 LADDER_N = (50, 200, 1000, 4000)  # unlabelled trials of the new user
@@ -86,6 +126,10 @@ def main() -> int:
     ap.add_argument("--heldout", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--steps", type=int, default=9000)
+    ap.add_argument("--controls", action="store_true",
+                    help="also report a pairing-shuffle and a no-EEG control for the trained model (evaluation-level)")
+    ap.add_argument("--shuffle-train", action="store_true",
+                    help="control: train on consistently mismatched EEG-image pairs (evaluation unchanged)")
     ap.add_argument("--ladder", action="store_true",
                     help="also evaluate the realism ladder: unlabelled n x labelled m x query repetitions k")
     args = ap.parse_args()
@@ -100,7 +144,10 @@ def main() -> int:
     train_concepts, val_concepts = concept_split(SPLIT_SEED, N_VAL)
     train_images = images_of(train_concepts)
     train_subj = [s for s in SUBJECTS if s != args.heldout]
-    eeg = {s: load_subject(root, s).train[torch.from_numpy(train_images)] for s in train_subj}
+    rows = train_images
+    if args.shuffle_train:  # same permutation for every user: a consistent but wrong EEG-image pairing
+        rows = train_images[np.random.RandomState(SEED + 99).permutation(len(train_images))]
+    eeg = {s: load_subject(root, s).train[torch.from_numpy(rows)] for s in train_subj}
     ctx = method.TrainContext(subjects=train_subj, eeg=eeg, images=train_images, img_feat=feats.train_img,
                               txt_feat=feats.train_txt, steps=args.steps, device=device, seed=SEED)
     t0 = time.time()
@@ -137,6 +184,8 @@ def main() -> int:
                       "test_single_top5_descriptive": 100 * np.mean(s5),
                       "test_avg80_top1_descriptive": 100 * a1, "test_avg80_top5_descriptive": 100 * a5}
         print(args.heldout, track, json.dumps({k: round(v, 2) for k, v in res[track].items()}), flush=True)
+    if args.controls:
+        res["controls"] = controls(method, model, held, feats, train_images, val_concepts, unlabeled, calib, device)
     if args.ladder:
         res["ladder"] = ladder(method, model, held, feats, train_images, val_concepts, device)
     out_path.parent.mkdir(parents=True, exist_ok=True)
