@@ -80,8 +80,8 @@ def controls(method, model, held, feats, train_images, val_concepts, unlabeled, 
 
 LADDER_N = (50, 200, 1000, 4000)  # unlabelled trials of the new user
 LADDER_M = (0, 30, 100, 300, 1000)  # labelled calibration trials
-LADDER_K_VAL = (1, 4)  # query = average of k viewings (validation images have 4)
-LADDER_K_TEST = (1, 5, 20, 80)  # test images have 80 (descriptive)
+LADDER_K_VAL = (1, 2, 3, 4)  # query = average of k viewings (validation images have 4)
+LADDER_K_TEST = (1, 2, 3, 5, 10, 20, 80)  # test images have 80 (descriptive); k <= 20 stays within one session
 
 
 def ladder(method, model, held, feats, train_images, val_concepts, device) -> dict:
@@ -112,7 +112,7 @@ def ladder(method, model, held, feats, train_images, val_concepts, device) -> di
                     row[f"val_k{k}"] = 100 * float(np.mean(acc))
                 for k in LADDER_K_TEST:
                     acc = []
-                    for r in range(0, 80, k) if k < 80 else [0]:  # disjoint blocks of k viewings
+                    for r in range(0, 80 - k + 1, k):  # disjoint full blocks of k consecutive viewings
                         q = held.test[:, r : r + k].float().mean(1)
                         acc.append(topk(pred.scores(q.to(device), test_gal))[0])
                     row[f"test_k{k}"] = 100 * float(np.mean(acc))
