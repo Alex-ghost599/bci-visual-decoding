@@ -461,3 +461,13 @@ STACK ladder (val single Top-1, mean of 4 users): without labels 7.9 already fro
 labels** (at n = 200: m = 30 / 100 / 300 / 1000 -> 5.7 / 5.4 / 6.8 / 8.9, vs 8.1 with none). Our labelled-calibration
 step does not transfer to the stronger backbone. This is the regime the learned proposal (E5) must fix: calibration
 that never hurts and helps early.
+
+**E5P (learned prior + learned step sizes, embedding-space state, cross-fitted), LOSO-lite:** zero 7.11 vs 7.16
+(SA1-rc-cal), cal300 7.22 vs 7.82 (2/4). Learned prior n0/d 2.0 -> 0.39 (trust the user's statistics sooner), rho
+0.3 -> 0.48; inner step sizes for the low-rank map hit the 0.2 cap. Ladder: the embedding-space state never hurts much
+at small m (m = 30: 6.3-6.5 vs 5.4-5.8 for STACK's input-adapter calibration) but cannot use many labels (m = 1000:
+~6.9 vs 8.6-9.2). Verdict: neutral; the embedding-space state is too weak for labelled calibration. Kept as the
+cross-fitting / meta-training infrastructure.
+
+Why calibration hurts STACK: its calibration loss is summed over 5 heads, a 5x larger effective step than the
+single-head model where calibration helped. Queued: STACKc1 (loss averaged over heads), STACKc2 (+ lr 0.02).
