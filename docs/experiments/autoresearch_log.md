@@ -379,3 +379,9 @@ unmixing, Ossadtchi-style: encoder sees r sources from a shared + hypernetwork-c
 
 All three lose 1.5-1.9 points vs best (10.14 / 9.95), mostly in calibration. First runs after the 2026-12-10
 container restart: control rerun of the best (MH-r3-rep2) queued to rule out environment drift.
+
+**Is the SESAME gap in our pipeline or our SESAME code?** Our existing near-ATM baseline (`loso-base`: subject-agnostic
+ATM-S + masked reconstruction, 10-fold LOSO, zero-label) scores 10.2 on 80-repetition test averages vs the paper's ATM
+baseline 11.9 (per-user 5.0-14.0). Pipeline and evaluation are roughly consistent with the paper, so the ~26-point gap
+is most likely in our SESAME reimplementation. Diagnostic queued: SES-z stage 1 only (no synthetic subjects), against
+the paper's base pipeline (35.3).
