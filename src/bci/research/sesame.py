@@ -31,7 +31,7 @@ FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
 STAGE1_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l20")
 STAGE2_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l31", "vith14_l10", "dinov2g_l16")
 MAIN = "internvit6b_l28"
-CFG = dict(epochs1=50, epochs2=30, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
+CFG = dict(epochs1=50, epochs2=0, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
            aux_w=0.7, mix=True, centre=True, tau0=0.07)
 
 
@@ -148,18 +148,19 @@ def train(ctx):
     t0 = time.time()
     model.train()
     run_stage(STAGE1_HEADS, c["epochs1"], c["img1"], False, ())
-    run_stage(STAGE2_HEADS, c["epochs2"], c["img2"], True, tuple(k for k in STAGE2_HEADS if k not in STAGE1_HEADS))
+    if c["epochs2"]:
+        run_stage(STAGE2_HEADS, c["epochs2"], c["img2"], True, tuple(k for k in STAGE2_HEADS if k not in STAGE1_HEADS))
     model.eval()
-    model.test_heads = STAGE2_HEADS
+    model.test_heads = STAGE2_HEADS if c["epochs2"] else STAGE1_HEADS
     model.u = {}
     if c["centre"]:  # residual-centring vector per head
         with torch.no_grad():
-            acc = {k: 0.0 for k in STAGE2_HEADS}
+            acc = {k: 0.0 for k in model.test_heads}
             for i in range(0, N, 1024):
                 h = model.trunk(mbar[None] + cbar[i : i + 1024].float())
-                for k in STAGE2_HEADS:
+                for k in model.test_heads:
                     acc[k] = acc[k] + F.normalize(model.heads[k](h), dim=1).sum(0)
-            for k in STAGE2_HEADS:
+            for k in model.test_heads:
                 model.u[k] = acc[k] / N - F.normalize(tgt[k], dim=1).mean(0)
     print(f"trained SESAME ({c['epochs1']}+{c['epochs2']} epochs) in {time.time() - t0:.0f}s", flush=True)
     return model
