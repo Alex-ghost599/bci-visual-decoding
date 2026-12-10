@@ -444,3 +444,20 @@ E5 (proposal) development: a 4M-parameter proposal reading the full embedding co
 users (cross-fitted episodes) and lands below the closed form; first version therefore learns only the GALA prior
 (n0, shrinkage) and the inner step sizes (E5P). eigh's backward is unstable on shrunk covariances: Newton-Schulz
 inverse square root instead. Queued: E4W, STACK (E2), E5P, then R3L and S-target.
+
+**Course-brief controls** (`loso_confirm.py --controls`, `--shuffle-train`; harness ef0c901): pairing shuffle and
+no-EEG noise inputs at evaluation; training on consistently mismatched pairs. Smoke test (SA1-rc-cal, 2 epochs, sub-01):
+shuffled training gives exactly chance (0.5 / 2.4) with and without calibration, so recentring and calibration do not
+create signal from image-side structure. Evaluation-level controls at chance within noise. Queued: 4-fold
+shuffled-training control on SA1-rc-cal; `--controls` on all later LOSO runs. `topk` now counts ties pessimistically.
+
+| run (LOSO-lite) | zero single | cal300 single | zero 80-rep | verdict |
+|---|---|---|---|---|
+| E4W (GALA-style whitening instead of recentring) | 6.97 | 7.95 | 34.6 | neutral vs SA1-rc-cal (-0.19 / +0.12): discard |
+| **STACK** (full SESAME backbone + label-free recentring + calibration) | **8.19** | 7.44 | **47.4** | **new best without labels**: vs R3 +2.07 single (4/4), +26 at 80-rep (4/4) |
+
+STACK ladder (val single Top-1, mean of 4 users): without labels 7.9 already from 50 unlabelled trials (n = 50 / 200 /
+1000 / 4000: 7.9 / 8.1 / 7.9 / 7.1); 5-repetition queries 22%, 80-repetition 45-47%. **Calibration hurts until 1000
+labels** (at n = 200: m = 30 / 100 / 300 / 1000 -> 5.7 / 5.4 / 6.8 / 8.9, vs 8.1 with none). Our labelled-calibration
+step does not transfer to the stronger backbone. This is the regime the learned proposal (E5) must fix: calibration
+that never hurts and helps early.
