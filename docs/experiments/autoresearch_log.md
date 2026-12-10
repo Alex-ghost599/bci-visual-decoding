@@ -526,3 +526,27 @@ ViT-H L10 (0.6B) 6.55 / 34.7, DINOv2-g L16 (1.1B) 6.74 / 31.5, bigG L27 (1.8B) 6
 36.9. No scaling with target-model size: the smallest model's mid-level layer is best at single trial. What matters
 is the layer's level (early/mid visual features), and combining several targets (STACK, +0.8). For the cost case,
 target-model scale is not a lever; EEG data is.
+
+## S-users: data-scaling study (STACKc2, LOSO-lite, 2026-12-10)
+Grid: training users U in {2, 4, 6, 9} (random subset per fold) x fraction of training images f in {0.25, 0.5, 1}
+(same subset for every user), 4 held-out users each; held-out user's unlabelled/calibration pools unchanged.
+
+| zero-label val single (cal300) | U = 2 | 4 | 6 | 9 |
+|---|---|---|---|---|
+| f = 0.25 | 2.57 (3.40) | 4.42 (4.87) | 5.29 (5.87) | 5.69 (6.39) |
+| f = 0.5 | 3.61 (4.42) | 5.21 (6.26) | 6.00 (7.47) | 7.02 (8.16) |
+| f = 1 | 4.14 (4.96) | 5.56 (6.69) | 6.65 (8.36) | 8.15 (9.04) |
+
+Fit acc = a + b log2 U + c log2 f + user effects (bootstrap 95% CI over held-out users):
+- zero single: +1.61 [1.27, 1.94] per doubling of users, +0.82 [0.48, 1.07] per doubling of trials per user (R2 0.90)
+- cal300 single: +1.71 [1.39, 1.90] vs +1.06 [0.89, 1.24] (R2 0.94)
+- zero 80-rep: +12.3 [10.7, 13.6] vs +6.9 [5.9, 7.8] (R2 0.94)
+Positive interaction (+0.17 single, +2.1 at 80-rep): users and trials per user are complements; no saturation
+visible at U = 9.
+
+At a fixed number of trials, more users with fewer trials each wins: e.g. 4 users x 1/2 the images 5.21 vs 2 users
+x all 4.14; 9 x 1/2 7.02 vs 6 x all (more trials) 6.65. Doubling users at half the trials per user: +0.6-0.8 single.
+This reverses observation 5 of plan v3 (old ATM recipe: accuracy followed the trial count, not users): the SESAME
+backbone (SubjectMix, synthetic subjects) and label-free recentring turn user diversity into new-user accuracy.
+Caveats: U <= 9 (extrapolation beyond is a forecast, not a measurement); f also reduces the number of distinct
+images, so "trials per user" and "image diversity" are confounded; 4 held-out users.
