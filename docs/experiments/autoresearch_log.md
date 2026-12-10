@@ -393,3 +393,19 @@ and SRC32 are genuine negatives.
 20.0) vs the paper's base pipeline 35.3. Stage 2 adds +9.5 here (paper: +18.7). The gap starts in the basic
 training (trunk, heads, targets, loss, batching), not only in the synthetic-subject stage. A paper-vs-code diff is
 under way.
+
+**Correction (paper-vs-code diff, 2026-12-10):** the paper's ATM 11.9 is the published ATM recipe quoted from the
+literature; with SESAME's own recipe a single-head ATM reaches 34.8 / 33.4 on new users (paper Sect. 3 and 5.3).
+Our 10.2 therefore only shows the EEG data are fine; the gap is in the training recipe. Main suspect: the paper's
+heads output 128-d embeddings matched to a learned linear projection of the image features (Shallow Alignment),
+whereas we regressed onto the full 3200-d targets. Short test: unnormalised EEG embeddings with tau 0.07 (GALA App. B)
+collapse to chance here; with both sides normalised, 2 epochs give 15.5 at 80 viewings. Queued: SA1 (single-head,
+128-d, learned image projection, centred InternViT L28 targets), 4 folds.
+Also in the paper (App. C): recentring a new user's embeddings with their own unlabelled test trials lifts the
+three-head model from 35.3 to 53.3 (single-head ATM 33.4 -> 48.9). Label-free per-user alignment is a large lever in
+their pipeline; our protocol allows it.
+
+GAIN (queued): adaptive gain whitening (Duong, Simoncelli, Chklovskii, Lipshutz, NeurIPS 2023; Duong et al.
+ICML 2023): per-user F_u = I + W diag(g_u) W^T, W shared and learned through the decoding loss, gains solved
+label-free from the user's spatial covariance (least-squares fit to C_u^{-1/2}), applied before the hypernetwork
+adapter.
