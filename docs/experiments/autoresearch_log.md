@@ -550,3 +550,16 @@ This reverses observation 5 of plan v3 (old ATM recipe: accuracy followed the tr
 backbone (SubjectMix, synthetic subjects) and label-free recentring turn user diversity into new-user accuracy.
 Caveats: U <= 9 (extrapolation beyond is a forecast, not a measurement); f also reduces the number of distinct
 images, so "trials per user" and "image diversity" are confounded; 4 held-out users.
+
+**Accuracy vs viewings averaged (test, 1000 unlabelled trials, LOSO-lite 4 users, mean +- std; one viewing = 0.2 s
+of passive RSVP; blocks of consecutive viewings, k <= 20 within one session, k = 80 spans 4 sessions):**
+
+| k viewings (stimulus time) | 1 (0.2 s) | 2 (0.4 s) | 3 (0.6 s) | 5 (1 s) | 10 (2 s) | 20 (4 s) | 80 (16 s, 4 days) |
+|---|---|---|---|---|---|---|---|
+| STACKc2, no labels | 7.1 +- 1.5 | 12.2 +- 2.2 | 16.5 +- 2.9 | 22.5 +- 3.6 | 31.7 +- 4.2 | 37.8 +- 4.9 | 46.5 +- 3.8 |
+| STACKc2, 300 labels | 7.8 +- 1.4 | 13.9 +- 2.3 | 18.6 +- 3.2 | 25.5 +- 4.2 | 35.5 +- 4.6 | 44.9 +- 6.1 | 52.5 +- 5.8 |
+| R3, no labels | 5.8 +- 1.5 | 8.1 +- 2.4 | 10.0 +- 2.8 | 12.2 +- 3.8 | 15.8 +- 5.1 | 18.5 +- 6.9 | 23.8 +- 10.8 |
+| R3, 300 labels | 7.2 +- 1.6 | 10.8 +- 2.6 | 13.4 +- 3.3 | 17.1 +- 3.8 | 22.9 +- 4.5 | 27.0 +- 5.3 | 31.0 +- 7.0 |
+
+STACKc2 roughly doubles accuracy from 1 to 2-3 viewings and passes 30% at 10 viewings (2 s) without labels; its
+advantage over R3 grows from +1.3 (k = 1) to +16 (k = 10). Validation (unseen concepts, k = 1-4) agrees.
