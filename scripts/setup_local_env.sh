@@ -30,3 +30,7 @@ EOF
 PIP_CACHE_DIR=$VENV/.pip-cache "$VENV/bin/python" -m pip install --no-input -q \
   -c "$CONSTRAINTS" "mne==1.12.1" "mne-bids==0.20.0"
 "$VENV/bin/python" -c 'import mne, mne_bids, numpy, torch; print("env ready: mne", mne.__version__, "mne-bids", mne_bids.__version__, "numpy", numpy.__version__, "torch", torch.__version__)'
+# container restarts wipe ~/.gitconfig: re-trust the repo and its autoresearch worktrees
+for d in "$(cd "$(dirname "$0")/.." && pwd)" /workspace/projects/bci-wt/*; do
+  [ -d "$d" ] && { git config --global --get-all safe.directory | grep -qx "$d" || git config --global --add safe.directory "$d"; }
+done
