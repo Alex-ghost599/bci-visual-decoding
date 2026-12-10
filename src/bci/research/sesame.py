@@ -28,10 +28,10 @@ import torch.nn.functional as F
 from bci.adapt.model import AdaptATMS
 
 FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
-STAGE1_HEADS = ("internvit6b_l28",)  # single-head ATM of SESAME Sect. 3 (paper: 33.4-34.8 LOSO)
+STAGE1_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l20")
 STAGE2_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l31", "vith14_l10", "dinov2g_l16")
 MAIN = "internvit6b_l28"
-CFG = dict(epochs1=50, epochs2=0, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
+CFG = dict(epochs1=50, epochs2=30, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
            aux_w=0.7, mix=True, centre=True, tau0=0.07)
 
 
