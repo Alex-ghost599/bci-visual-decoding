@@ -385,3 +385,6 @@ ATM-S + masked reconstruction, 10-fold LOSO, zero-label) scores 10.2 on 80-repet
 baseline 11.9 (per-user 5.0-14.0). Pipeline and evaluation are roughly consistent with the paper, so the ~26-point gap
 is most likely in our SESAME reimplementation. Diagnostic queued: SES-z stage 1 only (no synthetic subjects), against
 the paper's base pipeline (35.3).
+
+Control after the restart: MH-r3-rep2 10.04 (9.23 / 10.85), matching 10.14 / 9.95. No environment drift: KRON, SRC16
+and SRC32 are genuine negatives.
