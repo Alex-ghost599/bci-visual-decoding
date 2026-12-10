@@ -38,11 +38,56 @@ def topk(scores: torch.Tensor) -> tuple[float, float]:
     return float((rank < 1).float().mean()), float((rank < 5).float().mean())
 
 
+LADDER_N = (50, 200, 1000, 4000)  # unlabelled trials of the new user
+LADDER_M = (0, 30, 100, 300, 1000)  # labelled calibration trials
+LADDER_K_VAL = (1, 4)  # query = average of k viewings (validation images have 4)
+LADDER_K_TEST = (1, 5, 20, 80)  # test images have 80 (descriptive)
+
+
+def ladder(method, model, held, feats, train_images, val_concepts, device) -> dict:
+    """Top-1 over the grid. Unlabelled and calibration pools are nested (the first n / m of one draw), so curves are
+    paired; calibration images are training concepts only, disjoint from validation concepts by construction."""
+    data, reps = held.train, held.train.shape[1]
+    rng = np.random.RandomState(SEED + 7)
+    pick = rng.choice(train_images, size=max(LADDER_N), replace=True)
+    pool = data[torch.from_numpy(pick), torch.from_numpy(rng.randint(0, reps, max(LADDER_N)))].float()
+    cal_img = rng.choice(train_images, size=max(LADDER_M), replace=False)
+    cal_x = data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, max(LADDER_M)))].float()
+    cal_f = feats.train_img[torch.from_numpy(cal_img)]
+    test_gal = feats.test_img.to(device)
+    krng = torch.Generator().manual_seed(SEED + 8)
+    out = {}
+    for n in LADDER_N:
+        for m in LADDER_M:
+            with torch.enable_grad():
+                pred = method.adapt(model, pool[:n], None if m == 0 else (cal_x[:m], cal_f[:m]), device)
+            row = {}
+            with torch.no_grad():
+                for k in LADDER_K_VAL:
+                    acc = []
+                    for j in range(10):
+                        idx = torch.from_numpy(val_concepts * 10 + j)
+                        q = data[idx][:, torch.randperm(reps, generator=krng)[:k]].float().mean(1)
+                        acc.append(topk(pred.scores(q.to(device), feats.train_img[idx].to(device)))[0])
+                    row[f"val_k{k}"] = 100 * float(np.mean(acc))
+                for k in LADDER_K_TEST:
+                    acc = []
+                    for r in range(0, 80, k) if k < 80 else [0]:  # disjoint blocks of k viewings
+                        q = held.test[:, r : r + k].float().mean(1)
+                        acc.append(topk(pred.scores(q.to(device), test_gal))[0])
+                    row[f"test_k{k}"] = 100 * float(np.mean(acc))
+            out[f"n{n}_m{m}"] = row
+            print("ladder", n, m, json.dumps({a: round(b, 2) for a, b in row.items()}), flush=True)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--heldout", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--steps", type=int, default=9000)
+    ap.add_argument("--ladder", action="store_true",
+                    help="also evaluate the realism ladder: unlabelled n x labelled m x query repetitions k")
     args = ap.parse_args()
     out_path = Path(args.out)
     if out_path.exists():
@@ -92,6 +137,8 @@ def main() -> int:
                       "test_single_top5_descriptive": 100 * np.mean(s5),
                       "test_avg80_top1_descriptive": 100 * a1, "test_avg80_top5_descriptive": 100 * a5}
         print(args.heldout, track, json.dumps({k: round(v, 2) for k, v in res[track].items()}), flush=True)
+    if args.ladder:
+        res["ladder"] = ladder(method, model, held, feats, train_images, val_concepts, device)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(res, indent=1))
