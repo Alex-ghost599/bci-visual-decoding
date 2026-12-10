@@ -409,3 +409,14 @@ GAIN (queued): adaptive gain whitening (Duong, Simoncelli, Chklovskii, Lipshutz,
 ICML 2023): per-user F_u = I + W diag(g_u) W^T, W shared and learned through the decoding loss, gains solved
 label-free from the user's spatial covariance (least-squares fit to C_u^{-1/2}), applied before the hypernetwork
 adapter.
+
+| run | metric | zero | cal300 | verdict |
+|---|---|---|---|---|
+| GAIN: adaptive gain whitening before the hypernetwork adapter | 10.37 | 9.25 | 11.48 | near-miss (+0.23 vs 10.14; +0.33 vs the 3-run mean 10.04); replicate queued |
+
+**SA1 (SESAME single-head ATM, 128-d + learned image projection), LOSO-lite:** 80-rep test Top-1 31.1 (per user
+38.5 / 23.0 / 38.0 / 25.0) vs the paper's single-head 33.4-34.8 (10 folds): the base recipe is now reproduced within
+noise (raw-target version: 21.6). Against our best (R3): zero-label single trial val 6.60 vs 6.11 (3/4 folds),
+80-rep 31.1 vs 21.0 (4/4); with calibration ours stays ahead (8.65 vs 6.60, 4/4). The 128-d InternViT target space is
+better than ours without labels; our calibration machinery is better with labels. Natural next step: combine them.
+Queued: SA1-rc (label-free recentring from the user's unlabelled trials), SES2 (full SESAME with the fix).
