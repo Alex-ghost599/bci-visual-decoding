@@ -130,6 +130,10 @@ def main() -> int:
                     help="also report a pairing-shuffle and a no-EEG control for the trained model (evaluation-level)")
     ap.add_argument("--shuffle-train", action="store_true",
                     help="control: train on consistently mismatched EEG-image pairs (evaluation unchanged)")
+    ap.add_argument("--train-users", type=int, default=0,
+                    help="data-scaling study: train on a random subset of U of the 9 training users (0 = all)")
+    ap.add_argument("--image-frac", type=float, default=1.0,
+                    help="data-scaling study: train on a random fraction of the training images (same subset for every user)")
     ap.add_argument("--ladder", action="store_true",
                     help="also evaluate the realism ladder: unlabelled n x labelled m x query repetitions k")
     args = ap.parse_args()
@@ -144,6 +148,12 @@ def main() -> int:
     train_concepts, val_concepts = concept_split(SPLIT_SEED, N_VAL)
     train_images = images_of(train_concepts)
     train_subj = [s for s in SUBJECTS if s != args.heldout]
+    eval_images = train_images  # the held-out user's unlabelled / calibration pools always draw from all training images
+    sub_rng = np.random.RandomState(SEED + 11 + int(args.heldout[-2:]))  # a different subset in every fold
+    if args.train_users:
+        train_subj = sorted(sub_rng.choice(train_subj, args.train_users, replace=False).tolist())
+    if args.image_frac < 1.0:
+        train_images = np.sort(sub_rng.choice(train_images, int(round(args.image_frac * len(train_images))), replace=False))
     rows = train_images
     if args.shuffle_train:  # same permutation for every user: a consistent but wrong EEG-image pairing
         rows = train_images[np.random.RandomState(SEED + 99).permutation(len(train_images))]
@@ -155,6 +165,7 @@ def main() -> int:
     t_train = time.time() - t0
     del eeg
 
+    train_images = eval_images
     held = load_subject(root, args.heldout)
     data, reps = held.train, held.train.shape[1]
     rng = np.random.RandomState(SEED + 1)
@@ -163,7 +174,8 @@ def main() -> int:
     cal_img = rng.choice(train_images, size=N_CALIB, replace=False)
     calib = (data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, N_CALIB))].float(),
              feats.train_img[torch.from_numpy(cal_img)])
-    res = {"heldout": args.heldout, "train_s": round(t_train), "steps": args.steps}
+    res = {"heldout": args.heldout, "train_s": round(t_train), "steps": args.steps,
+           "train_users": train_subj, "n_train_images": int(len(ctx.images))}
     test_gal = feats.test_img.to(device)
     for track, c in (("zero", None), ("cal300", calib)):
         with torch.enable_grad():
