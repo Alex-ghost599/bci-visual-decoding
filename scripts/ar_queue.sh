@@ -17,7 +17,12 @@ while true; do
     [ -z "${tag:-}" ] && continue
     [ -f "$OUT/$tag.json" ] && continue
     [ -f "$OUT/.running/$tag" ] && kill -0 "$(cut -d' ' -f1 "$OUT/.running/$tag")" 2>/dev/null && continue
-    grep -q Traceback "$OUT/$tag.log" 2>/dev/null && continue
+    # crashed (Traceback) or rejected its arguments (argparse "usage:"): skip until the log is moved away
+    # (only the latest attempt counts: ar_run.sh starts each attempt with a "<time> <tag> <commit> gpu=<g>" line)
+    if [ -f "$OUT/$tag.log" ]; then
+      start=$(grep -n " $tag [0-9a-f]* gpu=" "$OUT/$tag.log" | tail -1 | cut -d: -f1)
+      tail -n +"${start:-1}" "$OUT/$tag.log" | grep -qE "Traceback|^usage: " && continue
+    fi
     # evaluation-only jobs wait for the model they load
     if [[ " $args " =~ \ --load-model\ ([^ ]+) ]] && [ ! -f "${BASH_REMATCH[1]}" ]; then continue; fi
     heavy=0; [[ " $args " =~ \ --(dataset\ alljoined|extra-root)\  ]] && heavy=1
