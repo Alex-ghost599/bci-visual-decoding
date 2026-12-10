@@ -162,13 +162,16 @@ def train(ctx):
                     acc[k] = acc[k] + F.normalize(model.heads[k](h), dim=1).sum(0)
             for k in model.test_heads:
                 model.u[k] = acc[k] / N - F.normalize(model.img_proj[k](tgt[k]), dim=1).mean(0)
+    with torch.no_grad():
+        model.tmean = {k: F.normalize(model.img_proj[k](tgt[k]), dim=1).mean(0) for k in model.test_heads}
     print(f"trained SESAME ({c['epochs1']}+{c['epochs2']} epochs) in {time.time() - t0:.0f}s", flush=True)
     return model
 
 
 class Predictor:
-    def __init__(self, model, device):
+    def __init__(self, model, device, u=None):
         self.m = model
+        self.u = model.u if u is None else u
         self.C = F.normalize(model.clip_table.to(device), dim=1)
         self.T = {k: model.tables[k].to(device) for k in model.test_heads}
 
@@ -180,11 +183,15 @@ class Predictor:
         s = 0.0
         for k in self.m.test_heads:
             e = F.normalize(self.m.heads[k](h), dim=1)
-            if k in self.m.u:
-                e = e - self.m.u[k]
+            if k in self.u:
+                e = e - self.u[k]
             s = s + F.normalize(e, dim=1) @ F.normalize(self.m.img_proj[k](self.T[k][idx]), dim=1).t()
         return s
 
 
 def adapt(model, unlabeled, calib, device):
-    return Predictor(model, device)  # SESAME uses no target-subject data; calibration is ignored (v1)
+    # label-free recentring (paper App. C diagnostic, allowed in our protocol): the new user's own unlabelled trials
+    with torch.no_grad():
+        h = torch.cat([model.trunk(x.to(device).float()) for x in unlabeled.split(1000)])
+        u = {k: F.normalize(model.heads[k](h), dim=1).mean(0) - model.tmean[k] for k in model.test_heads}
+    return Predictor(model, device, u)
