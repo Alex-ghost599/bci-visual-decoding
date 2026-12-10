@@ -479,3 +479,16 @@ gain with labels within noise), 80-rep 47.3 / 52.8 (zero / cal300). Ladder (n = 
 100 / 300 / 1000): 8.1 / 7.5 / 7.4 / 8.5 / 9.3. Calibration still dips at 30-100 labels (-0.6 to -0.7), so a guard is
 needed (e.g. hold out part of the calibration set and keep the adapter only if it helps). Controls at chance: pairing
 shuffle 0.56-0.57, no-EEG 0.39-0.45 (chance 0.5).
+
+**STACKg (calibration guard: fit on 80%, keep only if the held-out 20% loss improves), LOSO-lite:** cal300 val
+9.49 vs 9.04 (4/4), but not confirmed elsewhere: test single 7.79 vs 7.84 (1/4) and ladder m = 300 averaged over n
+8.41 vs 8.75. It softens the dip at m = 30 (n = 200: 7.87 vs 7.46) without removing it (no labels: 8.29). The
+zero-label track differs by 0.11 although the zero-label path is unchanged: this is the backbone retraining noise
+floor. Verdict: neutral, not kept.
+
+**R3L (old best R3 on the ladder) — calibration with the hypernetwork initialisation is monotone:** val single
+Top-1 at n = 200, m = 0 / 30 / 100 / 300 / 1000: 6.35 / 6.39 / 7.40 / 8.26 / 9.16 (n = 1000: up to 9.97). It never
+dips, and at m = 1000 it matches or beats STACKc2 (9.2-10.0 vs 9.1-9.5), although STACKc2 is +1.7 better without
+labels and 3x better at 5-repetition queries (22.6 vs 12.6). R3's calibration starts from a hypernetwork-proposed
+input adapter, STACK's from zero. Next: STACK backbone + R3's hypernetwork-initialised calibration (STACK-H).
+Controls at chance on all three runs (0.39-0.59).
