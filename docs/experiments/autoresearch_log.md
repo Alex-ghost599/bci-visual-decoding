@@ -388,3 +388,8 @@ the paper's base pipeline (35.3).
 
 Control after the restart: MH-r3-rep2 10.04 (9.23 / 10.85), matching 10.14 / 9.95. No environment drift: KRON, SRC16
 and SRC32 are genuine negatives.
+
+**SES-z stage 1 only** (no synthetic subjects), LOSO-lite: 80-rep test Top-1 21.6 (per user 23.0 / 14.5 / 29.0 /
+20.0) vs the paper's base pipeline 35.3. Stage 2 adds +9.5 here (paper: +18.7). The gap starts in the basic
+training (trunk, heads, targets, loss, batching), not only in the synthetic-subject stage. A paper-vs-code diff is
+under way.
