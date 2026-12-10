@@ -428,3 +428,19 @@ trial val 7.35 vs 6.60 (+0.75, 4/4 folds), test single 6.32 vs 5.56, 80-rep 36.9
 best R3 without labels: 7.35 vs 6.11 single trial: the best zero-label single-trial number so far. Paper App. C reports
 +15.5 at 80 repetitions; our centre comes from single-trial embeddings, which may explain the smaller lift there.
 Queued: SA1-rc-cal (+ per-user spatial adapter fitted on the 300 labelled trials).
+
+## Plan v3 under way (2026-12-10; `docs/research/plan.md`)
+
+| run (LOSO-lite) | zero single | cal300 single | zero 80-rep | note |
+|---|---|---|---|---|
+| R3 (old best) | 6.11 | **8.65** | 21.0 | input-space calibration + hypernetwork init + CSLS |
+| SA1-rc | **7.35** | 7.35 | 36.9 | single head, label-free recentring |
+| SA1-rc-cal (E1) | 7.16 | 7.82 | 36.1 | + per-user input adapter fitted on 300 labels: +0.5 single (3/4), still below R3 (1/4); E1 gate not met |
+| SES2 (E1b) | 6.84 | 6.84 | **44.4** | full SESAME with the 128-d fix; paper on these users 56.8 (gap 26 -> 12) |
+
+Harness: `loso_confirm.py --ladder` (unlabelled n x labelled m x query repetitions k). Short tests on 2-epoch models:
+30-100 labelled trials make the plain SGD calibration *worse* than none, the regime an amortised proposal targets.
+E5 (proposal) development: a 4M-parameter proposal reading the full embedding covariance overfits the 9 training
+users (cross-fitted episodes) and lands below the closed form; first version therefore learns only the GALA prior
+(n0, shrinkage) and the inner step sizes (E5P). eigh's backward is unstable on shrunk covariances: Newton-Schulz
+inverse square root instead. Queued: E4W, STACK (E2), E5P, then R3L and S-target.
