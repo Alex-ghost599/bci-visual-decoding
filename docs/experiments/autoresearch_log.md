@@ -420,3 +420,11 @@ noise (raw-target version: 21.6). Against our best (R3): zero-label single trial
 80-rep 31.1 vs 21.0 (4/4); with calibration ours stays ahead (8.65 vs 6.60, 4/4). The 128-d InternViT target space is
 better than ours without labels; our calibration machinery is better with labels. Natural next step: combine them.
 Queued: SA1-rc (label-free recentring from the user's unlabelled trials), SES2 (full SESAME with the fix).
+
+| GAIN-rep1 | 10.04 | 8.83 | 11.25 | GAIN discard: two-run mean 10.21 vs best 10.14 (+0.07 < 0.2); calibrated side up ~+0.4, zero-label down ~-0.3 |
+
+**SA1-rc (label-free recentring from the new user's 4000 unlabelled trials), LOSO-lite vs SA1:** zero-label single
+trial val 7.35 vs 6.60 (+0.75, 4/4 folds), test single 6.32 vs 5.56, 80-rep 36.9 vs 31.1 (+5.8, 4/4). Against our
+best R3 without labels: 7.35 vs 6.11 single trial: the best zero-label single-trial number so far. Paper App. C reports
++15.5 at 80 repetitions; our centre comes from single-trial embeddings, which may explain the smaller lift there.
+Queued: SA1-rc-cal (+ per-user spatial adapter fitted on the 300 labelled trials).
