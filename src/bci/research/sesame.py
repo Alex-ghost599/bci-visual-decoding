@@ -169,8 +169,8 @@ def train(ctx):
 
 
 class Predictor:
-    def __init__(self, model, device, u=None):
-        self.m = model
+    def __init__(self, model, device, u=None, A=None):
+        self.m, self.A = model, A
         self.u = model.u if u is None else u
         self.C = F.normalize(model.clip_table.to(device), dim=1)
         self.T = {k: model.tables[k].to(device) for k in model.test_heads}
@@ -179,7 +179,7 @@ class Predictor:
     def scores(self, q, gallery):
         sim, idx = (F.normalize(gallery, dim=1) @ self.C.t()).max(1)
         assert sim.min() > 0.999, "gallery image not in the feature table"
-        h = self.m.trunk(q)
+        h = self.m.trunk(q if self.A is None else q + torch.einsum("ij,bjt->bit", self.A, q))
         s = 0.0
         for k in self.m.test_heads:
             e = F.normalize(self.m.heads[k](h), dim=1)
@@ -194,4 +194,33 @@ def adapt(model, unlabeled, calib, device):
     with torch.no_grad():
         h = torch.cat([model.trunk(x.to(device).float()) for x in unlabeled.split(1000)])
         u = {k: F.normalize(model.heads[k](h), dim=1).mean(0) - model.tmean[k] for k in model.test_heads}
-    return Predictor(model, device, u)
+    if calib is None:
+        return Predictor(model, device, u)
+    # calibration: per-user spatial adapter x -> x + A x (A = 0 at start), contrastive on the labelled trials
+    x, f = calib[0].to(device).float(), calib[1].to(device).float()
+    C = F.normalize(model.clip_table.to(device), dim=1)
+    sim, rows = (F.normalize(f, dim=1) @ C.t()).max(1)
+    assert sim.min() > 0.999, "calibration image not in the feature table"
+    with torch.no_grad():
+        T = {k: F.normalize(model.img_proj[k](model.tables[k].to(device)[rows]), dim=1) for k in model.test_heads}
+    A = torch.zeros(x.size(1), x.size(1), device=device, requires_grad=True)
+    for p in model.parameters():
+        p.requires_grad_(False)
+    model.eval()
+    opt = torch.optim.SGD([A], lr=0.05 * min(1.0, (x.size(0) / 300) ** 0.5))
+    g = torch.Generator().manual_seed(0)
+    for _ in range(50):
+        i = torch.randperm(x.size(0), generator=g)[:256].to(device)
+        h = model.trunk(x[i] + torch.einsum("ij,bjt->bit", A, x[i]))
+        loss = 0.0
+        for k in model.test_heads:
+            e = F.normalize(F.normalize(model.heads[k](h), dim=1) - u[k], dim=1)
+            logits = e @ T[k][i].t() / CFG["tau0"]
+            tgt = torch.arange(i.numel(), device=device)
+            loss = loss + (F.cross_entropy(logits, tgt) + F.cross_entropy(logits.t(), tgt)) / 2
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        opt.step()
+    for p in model.parameters():
+        p.requires_grad_(True)
+    return Predictor(model, device, u, A.detach())
