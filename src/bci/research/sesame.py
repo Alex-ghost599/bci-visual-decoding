@@ -28,7 +28,7 @@ import torch.nn.functional as F
 from bci.adapt.model import AdaptATMS
 
 FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
-STAGE1_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l20")
+STAGE1_HEADS = ("internvit6b_l28",)  # single-head ATM of SESAME Sect. 3 (paper: 33.4-34.8 LOSO)
 STAGE2_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l31", "vith14_l10", "dinov2g_l16")
 MAIN = "internvit6b_l28"
 CFG = dict(epochs1=50, epochs2=0, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
@@ -52,7 +52,8 @@ class SesameNet(torch.nn.Module):
     def __init__(self, C, T, dims: dict):
         super().__init__()
         self.base = AdaptATMS(num_channels=C, seq_len=T, d_model=T, layers=1)  # ATM trunk, shared subject token
-        self.heads = torch.nn.ModuleDict({k: Head(1440, d) for k, d in dims.items()})
+        self.heads = torch.nn.ModuleDict({k: Head(1440, 128) for k in dims})  # 128-d embeddings (paper Sect. 5.2)
+        self.img_proj = torch.nn.ModuleDict({k: torch.nn.Linear(d, 128) for k, d in dims.items()})
 
     def trunk(self, x):
         return self.base.atms.enc_eeg(self.base.tokens(x))  # (B, 1440)
@@ -61,14 +62,13 @@ class SesameNet(torch.nn.Module):
 def load_table(name):
     a = torch.load(f"{FEAT_DIR}/{name}_train.pt").float()
     b = torch.load(f"{FEAT_DIR}/{name}_test.pt").float()
-    mu, sd = a.mean(0), a.std(0) + 1e-6  # z-score per dimension (training-image stats): raw mean-pooled ViT tokens
-    return (torch.cat([a, b]) - mu) / sd  # share a huge common component (InternViT L28: mean pairwise cosine 0.985)
+    return torch.cat([a, b]) - a.mean(0)  # centred (raw InternViT tokens: pairwise cosine 0.985); learned 128-d projection
 
 
 def multi_positive_nce(e, t, img_of_trial, scale):
     """e (n, d) trial embeddings, t (B, d) unique image targets, img_of_trial (n,) in [0, B)."""
-    e, t = F.normalize(e, dim=1), F.normalize(t, dim=1)
-    logits = scale * e @ t.t()
+    t = F.normalize(t, dim=1)  # both sides normalised, tau = 0.07 (GALA's unnormalised EEG side collapsed to chance here)
+    logits = F.normalize(e, dim=1) @ t.t() / CFG["tau0"]
     l1 = F.cross_entropy(logits, img_of_trial)
     pos = F.one_hot(img_of_trial, t.size(0)).t().float()  # (B, n)
     l2 = -(pos / pos.sum(1, keepdim=True) * F.log_softmax(logits.t(), dim=1)).sum(1).mean()
@@ -119,7 +119,7 @@ def train(ctx):
     def run_stage(heads, epochs, n_img, synthetic, new_heads):
         params = [{"params": list(model.base.parameters()), "lr": c["lr"]}]
         for k in heads:
-            params.append({"params": list(model.heads[k].parameters()), "lr": c["lr"] * (c["new_head_lr"] if k in new_heads else 1.0)})
+            params.append({"params": list(model.heads[k].parameters()) + list(model.img_proj[k].parameters()), "lr": c["lr"] * (c["new_head_lr"] if k in new_heads else 1.0)})
         base_lr = [g["lr"] for g in params]
         opt = torch.optim.AdamW(params, weight_decay=c["wd"])
         steps = epochs * (N // n_img)
@@ -138,7 +138,7 @@ def train(ctx):
             for k in heads:
                 w = 1.0 if k == MAIN else c["aux_w"]
                 hd = model.heads[k]
-                loss = loss + w * multi_positive_nce(hd(h), tgt[k][imgs], idx, hd.log_scale.exp().clamp(max=100))
+                loss = loss + w * multi_positive_nce(hd(h), model.img_proj[k](tgt[k][imgs]), idx, None)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
@@ -161,7 +161,7 @@ def train(ctx):
                 for k in model.test_heads:
                     acc[k] = acc[k] + F.normalize(model.heads[k](h), dim=1).sum(0)
             for k in model.test_heads:
-                model.u[k] = acc[k] / N - F.normalize(tgt[k], dim=1).mean(0)
+                model.u[k] = acc[k] / N - F.normalize(model.img_proj[k](tgt[k]), dim=1).mean(0)
     print(f"trained SESAME ({c['epochs1']}+{c['epochs2']} epochs) in {time.time() - t0:.0f}s", flush=True)
     return model
 
@@ -182,7 +182,7 @@ class Predictor:
             e = F.normalize(self.m.heads[k](h), dim=1)
             if k in self.m.u:
                 e = e - self.m.u[k]
-            s = s + F.normalize(e, dim=1) @ F.normalize(self.T[k][idx], dim=1).t()
+            s = s + F.normalize(e, dim=1) @ F.normalize(self.m.img_proj[k](self.T[k][idx]), dim=1).t()
         return s
 
 
