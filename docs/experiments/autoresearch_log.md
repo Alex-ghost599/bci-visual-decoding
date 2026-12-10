@@ -370,3 +370,12 @@ Conclusion unchanged: the SESAME recipe wins on 80-repetition averages, ours win
 
 Next (2026-12-10): KRON (hypernetwork emits a Kronecker spatial x temporal adapter), SRC16 / SRC32 (per-user source
 unmixing, Ossadtchi-style: encoder sees r sources from a shared + hypernetwork-corrected unmixing).
+
+| run | metric | zero | cal300 | verdict |
+|---|---|---|---|---|
+| KRON: hypernetwork emits spatial x temporal (Kronecker, rank 8) adapter, both calibrated | 8.32 | 8.00 | 8.65 | discard |
+| SRC16: per-user unmixing to 16 sources (shared + hypernetwork correction) | 8.25 | 7.98 | 8.52 | discard |
+| SRC32: same, 32 sources | 8.60 | 8.12 | 9.08 | discard |
+
+All three lose 1.5-1.9 points vs best (10.14 / 9.95), mostly in calibration. First runs after the 2026-12-10
+container restart: control rerun of the best (MH-r3-rep2) queued to rule out environment drift.
