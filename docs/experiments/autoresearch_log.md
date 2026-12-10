@@ -361,3 +361,12 @@ contrastive targets barely separate images. Rerun with per-dimension z-scored ta
 |---|---|---|---|---|
 | MERP: subtract the user's label-free mean ERP (train and test) | 9.99 | 9.18 | 10.80 | discard (best 10.14 / 9.95) |
 | MERP-hyp: + hypernetwork conditions on the mean ERP | 9.32 | 8.23 | 10.40 | discard |
+
+**SES-z (faithful heads, z-scored targets), LOSO-lite:** 80-rep test Top-1 31.1 (raw targets 20.4; SES-avail 34.1;
+ours 21.0 zero / 32.8 cal300; paper on the same 4 users 56.8). Single trial: val 5.79 vs ours 6.11 (zero) / 8.65
+(cal300), 0/4 folds at cal300. Z-scoring fixed most of the collapse; the remaining gap to the paper (~26 points) is
+unexplained (missing concept loss + rotations account for ~4 in their ablation; split and preprocessing differ).
+Conclusion unchanged: the SESAME recipe wins on 80-repetition averages, ours wins at single trial and with calibration.
+
+Next (2026-12-10): KRON (hypernetwork emits a Kronecker spatial x temporal adapter), SRC16 / SRC32 (per-user source
+unmixing, Ossadtchi-style: encoder sees r sources from a shared + hypernetwork-corrected unmixing).
