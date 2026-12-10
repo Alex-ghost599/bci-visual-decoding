@@ -500,3 +500,29 @@ the training users' proposals (a user-identity shortcut), so a new user's propos
 calibration cannot leave it at lr 0.02. R3's monotone calibration therefore does not come from the hypernetwork
 alone; R3 also has a 4-layer trunk, CLIP targets and random repetition averaging. Not pursued further in input space.
 Next: full 10-user LOSO for STACKc2 and R3 (headline table), then the S-users scaling study.
+
+## Headline: full 10-user LOSO, STACKc2 vs R3 (2026-12-10)
+Mean +- std over the 10 held-out users (statistical unit = user), single trial, 200-way, val = held-out user's
+training-image trials (sub-08..10 were the dev users during development: their folds are slightly optimistic).
+
+| method | zero single | cal300 single | zero 80-rep (test) | cal300 80-rep (test) |
+|---|---|---|---|---|
+| R3 (old best: ATM-S + hypernetwork-initialised calibration) | 7.55 +- 2.16 | 9.68 +- 2.47 | 25.3 +- 8.3 | 34.0 +- 8.4 |
+| **STACKc2** (SESAME backbone + label-free recentring + calibration) | **8.76 +- 2.79** | 9.72 +- 2.68 | **45.2 +- 6.9** | **49.3 +- 6.5** |
+| paired difference | **+1.20 +- 0.35 (SE), 9/10** | +0.04 +- 0.16, 7/10 | | |
+
+Ladder (n = 200 unlabelled, val single, m = 0 / 30 / 100 / 300 / 1000): STACKc2 8.83 / 8.11 / 8.45 / 9.34 / 10.12;
+R3 7.34 / 7.44 / 8.10 / 9.13 / 9.73. Repeated queries (test, no labels): STACKc2 k = 5 / 20 / 80: 22.8 / 37.9 / 45.3;
+R3 14.2 / 21.3 / 24.7. Controls at chance on all 20 folds (shuffle 0.46-0.54, no-EEG 0.47-0.49, chance 0.5).
+Summary: STACKc2 is better without labels (+1.2, 9/10) and far better with averaged queries; with 300+ labels both
+reach ~9.7. The remaining weak spot is 30-100 labels (STACKc2 dips 0.4-0.7 below its own zero-label score).
+
+**Shuffled-training control** (SA1-rc-cal trained on consistently mismatched pairs, 4 users): 0.32 / 0.29 single
+(zero / cal300), 0.25 / 0.37 at 80-rep: chance. The label-free recentring and calibration create no signal from
+image-side structure alone.
+
+**S-target (SA1-rc single head, LOSO-lite, zero-label val single / test 80-rep):** ResNet-50 L3 (25M) 7.60 / 35.7,
+ViT-H L10 (0.6B) 6.55 / 34.7, DINOv2-g L16 (1.1B) 6.74 / 31.5, bigG L27 (1.8B) 6.96 / 33.5, InternViT-6B L28 7.35 /
+36.9. No scaling with target-model size: the smallest model's mid-level layer is best at single trial. What matters
+is the layer's level (early/mid visual features), and combining several targets (STACK, +0.8). For the cost case,
+target-model scale is not a lever; EEG data is.
