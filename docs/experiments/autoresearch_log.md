@@ -492,3 +492,11 @@ dips, and at m = 1000 it matches or beats STACKc2 (9.2-10.0 vs 9.1-9.5), althoug
 labels and 3x better at 5-repetition queries (22.6 vs 12.6). R3's calibration starts from a hypernetwork-proposed
 input adapter, STACK's from zero. Next: STACK backbone + R3's hypernetwork-initialised calibration (STACK-H).
 Controls at chance on all three runs (0.39-0.59).
+
+**STACK-H (STACKc2 + R3's context hypernetwork trained jointly with the SESAME trunk), LOSO-lite: clear negative.**
+Zero 5.99 vs 8.15 (0/4), cal300 6.21 vs 9.04 (0/4), 80-rep 31 vs 47. Calibration from the proposal is flat (ladder
+5.6-6.5 for every m). Likely cause: with 9 training users the jointly trained hypernetwork and trunk co-adapt to
+the training users' proposals (a user-identity shortcut), so a new user's proposal is off-distribution and
+calibration cannot leave it at lr 0.02. R3's monotone calibration therefore does not come from the hypernetwork
+alone; R3 also has a 4-layer trunk, CLIP targets and random repetition averaging. Not pursued further in input space.
+Next: full 10-user LOSO for STACKc2 and R3 (headline table), then the S-users scaling study.
