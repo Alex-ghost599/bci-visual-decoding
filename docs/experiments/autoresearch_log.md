@@ -571,3 +571,29 @@ controls at chance. Verdict: discard (single trial within noise or slightly wors
 repetitions). Consistent with the whitening results: forcing per-user second- and higher-order statistics to match
 does not help single trials; the per-user difference that matters is the mean (recentring). SIGReg stays a candidate
 as the anti-collapse term of JEPA pretraining on pooled users, a different use.
+
+## Proposal B diagnostic: neighbouring images in the RSVP stream (scripts/overlap_diagnostic.py, 2026-12-11)
+sub-01, raw-derived epochs with stream order (offline variant, MVNN), 66,480 training-image trials, window 0-1 s.
+Cross-validated ridge encoding (folds by image) from CLIP ViT-H features (64 PCs) of the image at stream lag L to the
+single-trial epoch, after removing each lag's image-independent response. Out-of-sample R^2 (% of single-trial
+variance), whole window: own image 0.041; previous images L = -1: 0.086, L = -2: 0.031; next images L = +1..+4:
+0.038 / 0.035 / 0.027 / 0.005; all neighbours together 0.221 (5x the own image).
+
+R^2 by 100 ms bin (0-100 ... 900-1000 ms):
+| lag | 0 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| -2 | 0.13 | 0.08 | 0.07 | 0.05 | 0.04 | 0.03 | 0.02 | 0.02 | 0.02 | 0.01 |
+| -1 | 0.32 | 0.31 | 0.14 | 0.08 | 0.08 | 0.07 | 0.07 | 0.06 | 0.06 | 0.05 |
+| 0 (own) | 0.07 | 0.39 | 0.18 | 0.11 | 0.02 | . | . | . | . | . |
+| +1 | . | . | 0.05 | 0.31 | 0.14 | 0.09 | 0.01 | . | . | . |
+| +2 | . | . | . | . | 0.04 | 0.26 | 0.12 | 0.08 | 0.01 | . |
+| +3 | . | . | . | . | . | . | 0.03 | 0.21 | 0.09 | 0.06 |
+| +4 | . | . | . | . | . | . | . | . | 0.02 | 0.17 |
+
+Each image's information peaks 100-200 ms after its own onset and decays slowly (L = -1 still 0.05-0.08 at 500-1000
+ms, i.e. 700-1200 ms after its onset). In the window where the own image is decodable (0-300 ms), the two previous
+images carry more image-specific variance than the own image (0.77 + 0.28 vs 0.64). The linear 64-PC encoder
+underestimates absolute R^2; the ratios are the point. Implication: explaining away the known previous images
+(a display-driven system knows them) should raise single-trial SNR in the decisive window. Next: (1) check whether
+the stream order can be attached to the compact release via the BIDS events (no raw EEG needed); (2) STACK with
+learned neighbour explaining-away (x - sum_L G_L(f_L), G_L linear, trained jointly), LOSO-lite.
