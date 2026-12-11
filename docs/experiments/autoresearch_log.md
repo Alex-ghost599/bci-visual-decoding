@@ -636,3 +636,7 @@ averages), LOSO-lite vs STACKc2: positive at single trial.** Val single Top-1 ze
 30.4 / 36.6 / 44.4 vs 7.1 / 12.2 / 16.5 / 22.5 / 31.7 / 37.8 / 46.5 (crossover at ~3 viewings). Calibration curve
 (n = 200, m = 0 / 30 / 100 / 300 / 1000): 8.91 / 8.25 / 9.20 / 9.70 / 10.06: helps from 100 labels on; the 30-label
 dip remains (-0.66). Controls at chance. Above best by > 0.25: replicate and the 6 remaining folds queued.
+STACK-k replicate (LOSO-lite): zero 8.42, cal300 9.91 (test single 7.79 / 8.54). Two-run mean vs STACKc2: zero
+8.58 vs 8.15 (+0.43), cal300 9.92 vs 9.04 (+0.89): **kept, new best at single trial.** 10-fold LOSO running.
+(Two of the six extra folds ran out of GPU memory at startup with two STACK-k jobs per card; requeued after freeing
+the 4-repetition averages once the statistics are computed, faa1f37, memory only.)
