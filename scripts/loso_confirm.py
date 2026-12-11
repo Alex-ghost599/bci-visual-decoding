@@ -141,6 +141,9 @@ def main() -> int:
                          "user's training-image trials with method.neighbour_correct (test trials: no mapping, uncorrected)")
     ap.add_argument("--neighbours-shuffled", action="store_true",
                     help="control for --neighbours: every trial gets another trial's neighbours (same subject)")
+    ap.add_argument("--extra-root", default=None,
+                    help="proposal C: extra training users in the compact layout (e.g. 49 THINGS-EEG1 users, one viewing of "
+                         "each EEG2 training image), passed as ctx.extra['users']; training images only")
     ap.add_argument("--ladder", action="store_true",
                     help="also evaluate the realism ladder: unlabelled n x labelled m x query repetitions k")
     args = ap.parse_args()
@@ -167,6 +170,14 @@ def main() -> int:
     eeg = {s: load_subject(root, s).train[torch.from_numpy(rows)] for s in train_subj}
     ctx = method.TrainContext(subjects=train_subj, eeg=eeg, images=train_images, img_feat=feats.train_img,
                               txt_feat=feats.train_txt, steps=args.steps, device=device, seed=SEED)
+    if args.extra_root:
+        users = {}
+        for d in sorted(Path(args.extra_root).glob("sub-*")):
+            if (d / "meta.json").exists():
+                arr = np.load(d / "eeg_training_f16.npy", mmap_mode="r")
+                users[f"x-{d.name}"] = torch.from_numpy(np.ascontiguousarray(arr[train_images]))
+        print(f"extra users: {len(users)} from {args.extra_root}", flush=True)
+        ctx.extra = {**(ctx.extra or {}), "users": users}
     use_nb = args.neighbours or args.neighbours_shuffled
     if use_nb:
         def nb_table(s):
@@ -175,7 +186,7 @@ def main() -> int:
                 flat = nb.reshape(-1, nb.shape[2])
                 nb = flat[np.random.RandomState(SEED + 21 + int(s[-2:])).permutation(len(flat))].reshape(nb.shape)
             return nb
-        ctx.extra = {"neighbours": {s: nb_table(s) for s in train_subj}}
+        ctx.extra = {**(ctx.extra or {}), "neighbours": {s: nb_table(s) for s in train_subj}}
     t0 = time.time()
     model = method.train(ctx)
     t_train = time.time() - t0
@@ -194,6 +205,7 @@ def main() -> int:
              feats.train_img[torch.from_numpy(cal_img)])
     res = {"heldout": args.heldout, "train_s": round(t_train), "steps": args.steps,
            "neighbours": ("shuffled" if args.neighbours_shuffled else "real") if use_nb else None,
+           "extra_users": len((ctx.extra or {}).get("users", {})),
            "train_users": train_subj, "n_train_images": int(len(ctx.images))}
     test_gal = feats.test_img.to(device)
     for track, c in (("zero", None), ("cal300", calib)):
