@@ -102,6 +102,9 @@ def train(ctx):
     Se = torch.einsum("sct,sdt->cd", D, D); Se = Se / Se.trace() + 1e-4 * torch.eye(C, device=dev) / C
     St = torch.einsum("sct,scu->tu", D, D); St = St / St.trace() + 1e-4 * torch.eye(T, device=dev) / T
     Le, Lt = torch.linalg.cholesky(Se), torch.linalg.cholesky(St)
+    if XR is not None:  # rand_k trains from the repetitions; the 4-repetition averages were only needed for the statistics
+        del X
+        torch.cuda.empty_cache()
     alpha = (D.pow(2).sum((1, 2)).mean()).sqrt()
 
     names = sorted(set(STAGE1_HEADS) | set(STAGE2_HEADS))
