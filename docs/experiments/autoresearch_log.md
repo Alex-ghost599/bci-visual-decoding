@@ -640,3 +640,17 @@ STACK-k replicate (LOSO-lite): zero 8.42, cal300 9.91 (test single 7.79 / 8.54).
 8.58 vs 8.15 (+0.43), cal300 9.92 vs 9.04 (+0.89): **kept, new best at single trial.** 10-fold LOSO running.
 (Two of the six extra folds ran out of GPU memory at startup with two STACK-k jobs per card; requeued after freeing
 the 4-repetition averages once the statistics are computed, faa1f37, memory only.)
+
+## Headline update: full 10-user LOSO, STACK-k (2026-12-11)
+| method | zero single (val) | cal300 single (val) | zero single (test) | cal300 single (test) | zero 80-rep | cal300 80-rep |
+|---|---|---|---|---|---|---|
+| R3 (old best) | 7.55 +- 2.16 | 9.68 +- 2.47 | | | 25.3 | 34.0 |
+| STACKc2 | 8.76 +- 2.79 | 9.72 +- 2.68 | 7.31 | 8.12 | 45.2 | 49.3 |
+| **STACK-k** | **9.59 +- 2.86** | **10.49 +- 2.75** | **8.10** | **9.03** | 44.7 | 50.5 |
+| STACK-k - STACKc2 (paired) | **+0.83 +- 0.21 SE, 10/10** | **+0.77 +- 0.11 SE, 10/10** | +0.79 | +0.91 | -0.5 | +1.2 |
+
+Calibration curve (val single, m = 0 / 30 / 100 / 300 / 1000): n = 200 unlabelled: 9.66 / 9.35 / 9.62 / 10.62 / 11.02;
+n = 1000: 9.44 / 9.47 / 10.10 / 10.69 / 11.21 (the small-label dip is nearly gone with 1000 unlabelled trials).
+Viewings (test, no labels, n = 1000): k = 1 / 2 / 3 / 5 / 10 / 20 / 80: 8.0 / 13.1 / 17.3 / 23.1 / 31.2 / 37.6 / 44.5
+(random viewings across sessions; see the test-order correction above). Controls at chance (0.47-0.59).
+Chance = 0.5%. sub-08..10 were dev users during development (slightly optimistic folds).
