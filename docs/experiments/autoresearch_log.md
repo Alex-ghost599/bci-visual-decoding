@@ -687,3 +687,22 @@ For scale: models trained on 17 Alljoined users reach 1.2-1.7 single trial on Al
 Verdict: the lab model barely transfers (just above chance); input-adapter calibration with 300 labels does not
 recover it. Follow-up queued: label-free per-user alignment (8-SD clipping, 56 ms latency shift, channel-covariance
 recolouring onto the lab users' average, the setting the whitening ideas were designed for).
+
+### Label-free alignment of the consumer-headset users (same lab-trained STACK-k, 20 Alljoined users)
+Paired over users vs no alignment (bootstrap 95% CI, users up), zero-label track; cal300 is the same within noise:
+
+| alignment | val single | test single | test 80-viewing |
+|---|---|---|---|
+| none | 0.85 | 0.69 | 1.97 |
+| clip (8 SD) | +0.01 | +0.00 | +0.10 |
+| clip + 56 ms shift | **1.29** (+0.44 [0.26, 0.61], 18/20) | **1.37** (+0.69, 19/20) | **8.17** (+6.2 [4.2, 8.2], 19/20) |
+| clip + shift + recolour | **1.37** (+0.53, 18/20) | **1.42** (+0.74, 20/20) | 7.32 (+5.4, 19/20) |
+| recolour only | -0.05 | -0.01 | -0.37 |
+
+Recolouring on top of clip + shift: +0.08 [-0.02, 0.18] val single, +0.05 [-0.00, 0.11] test single, but -0.85
+[-1.67, 0.05] at 80 viewings (zero-label; cal300: +0.13 [0.02, 0.23] / +0.02 / -0.90 [-1.57, -0.18]).
+Verdict: the latency shift is the lever (8 SD clipping alone does nothing; recolouring alone does nothing). With it, a
+model that never saw a consumer headset reaches 1.3-1.4 single trial / 8% at 80 viewings on 20 consumer-headset
+users, on a par with models trained on 17 Alljoined users (1.2-1.7 single). Covariance recolouring (whitening idea):
+small single-trial gain, CI touching 0, and it costs at 80 viewings: not a robust gain. Follow-up queued: per-user
+latency estimated label-free from the user's evoked GFP (xshift).
