@@ -621,3 +621,10 @@ consecutive ones. Test-set neighbours are not mapped (no fixed rule).
   relative to the single-trial noise (0.22% vs 0.04% of variance), and removing 0.2% of the noise does not change
   decodability. My earlier inference ("explaining away should raise single-trial SNR") was wrong. The stream
   structure is real (and the neighbour table is validated), but it is not a lever for single-trial decoding.
+
+**Proposal C (pooling 49 THINGS-EEG1 users into STACK, 9 per step), LOSO-lite: negative.** zero 7.12 vs 8.15
+(-1.02, 1/4), cal300 8.37 vs 9.04 (-0.66, 0/4), 80-rep 45.3 vs 47.3; ladder lower at every n x m; controls at chance.
+The user-scaling law measured within THINGS-EEG2 (+1.6 per doubling) does not transfer to users from another
+protocol (10 Hz RSVP, 50 ms exposure, other lab, single viewings): same outcome as with the old model (E1-E6). For
+the cost case: the extra users must be recorded with the deployment protocol and hardware; cross-dataset users are
+not a substitute. Not pursued further (per-dataset stems were already tried, E6: removes the harm, no gain).
