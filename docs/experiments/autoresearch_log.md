@@ -607,3 +607,17 @@ sub-01's raw-derived order. Per-user check, out-of-sample R^2 at 200-400 ms (the
 Correction: the release's 80 test repetitions are **not** in session order (a fixed shuffle). The "k consecutive
 viewings" averages of the ladder therefore mix sessions/days; they are averages of k random viewings, not k
 consecutive ones. Test-set neighbours are not mapped (no fixed rule).
+
+**Proposal B, result: negative.**
+- STACK-B (learned linear explain-away map per lag, 6M parameters, trained only through the contrastive loss):
+  zero 2.69 vs 8.15 (0/4), cal300 3.31 vs 9.04; the shuffled-neighbour control is equally bad (3.14 / 3.60), so the
+  damage comes from the unconstrained map, not from the neighbour information: nothing ties it to the actual
+  neighbour responses, and it adds a large term at test time (single-trial features, while training saw
+  4-repetition means).
+- Direct test of the idea with a properly fitted correction (ridge encoding model neighbours -> single-trial EEG,
+  cross-validated by image), within-user linear decoder EEG -> image features, single-trial 200-way:
+  sub-01 raw 1.87 / corrected 1.88 / shuffled correction 1.84; sub-08 2.96 / 2.99 / 2.94. No gain.
+- Why: the neighbours' image-specific variance is large relative to the own image's (5x), but both are tiny
+  relative to the single-trial noise (0.22% vs 0.04% of variance), and removing 0.2% of the noise does not change
+  decodability. My earlier inference ("explaining away should raise single-trial SNR") was wrong. The stream
+  structure is real (and the neighbour table is validated), but it is not a lever for single-trial decoding.
