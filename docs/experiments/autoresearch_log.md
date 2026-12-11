@@ -628,3 +628,11 @@ The user-scaling law measured within THINGS-EEG2 (+1.6 per doubling) does not tr
 protocol (10 Hz RSVP, 50 ms exposure, other lab, single viewings): same outcome as with the old model (E1-E6). For
 the cost case: the extra users must be recorded with the deployment protocol and hardware; cross-dataset users are
 not a substitute. Not pursued further (per-dataset stems were already tried, E6: removes the harm, no gain).
+
+**Proposal A, STACK-k (train on averages of a random 1-4 of the stored repetitions instead of fixed 4-repetition
+averages), LOSO-lite vs STACKc2: positive at single trial.** Val single Top-1 zero 8.74 vs 8.15 (+0.59, 4/4), cal300
+9.94 vs 9.04 (+0.90, 4/4); test single (descr.) +0.68 / +0.90 (4/4 both). Trade-off at many viewings: 80-rep
+44.8 vs 47.3 (zero), 52.0 vs 52.8 (cal300); test k = 1 / 2 / 3 / 5 / 10 / 20 / 80 (zero): 7.7 / 12.5 / 16.4 / 22.3 /
+30.4 / 36.6 / 44.4 vs 7.1 / 12.2 / 16.5 / 22.5 / 31.7 / 37.8 / 46.5 (crossover at ~3 viewings). Calibration curve
+(n = 200, m = 0 / 30 / 100 / 300 / 1000): 8.91 / 8.25 / 9.20 / 9.70 / 10.06: helps from 100 labels on; the 30-label
+dip remains (-0.66). Controls at chance. Above best by > 0.25: replicate and the 6 remaining folds queued.
