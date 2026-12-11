@@ -563,3 +563,11 @@ of passive RSVP; blocks of consecutive viewings, k <= 20 within one session, k =
 
 STACKc2 roughly doubles accuracy from 1 to 2-3 viewings and passes 30% at 10 viewings (2 s) without labels; its
 advantage over R3 grows from +1.3 (k = 1) to +16 (k = 10). Validation (unseen concepts, k = 1-4) agrees.
+
+**Per-user SIGReg (LeJEPA's isotropic-Gaussian regulariser, applied to each user's main-head embeddings during
+training), LOSO-lite vs STACKc2:** weight 0.1: zero 7.77 (-0.38, 0/4), cal300 8.91 (-0.12), 80-rep 48.5 (+1.3, 3/4);
+weight 0.02: zero 8.04 (-0.11), cal300 9.22 (+0.19, 3/4), 80-rep 48.1 (+0.9). Ladder unchanged within noise;
+controls at chance. Verdict: discard (single trial within noise or slightly worse; small gain only at 80
+repetitions). Consistent with the whitening results: forcing per-user second- and higher-order statistics to match
+does not help single trials; the per-user difference that matters is the mean (recentring). SIGReg stays a candidate
+as the anti-collapse term of JEPA pretraining on pooled users, a different use.
