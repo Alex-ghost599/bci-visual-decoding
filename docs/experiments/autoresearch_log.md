@@ -654,3 +654,21 @@ n = 1000: 9.44 / 9.47 / 10.10 / 10.69 / 11.21 (the small-label dip is nearly gon
 Viewings (test, no labels, n = 1000): k = 1 / 2 / 3 / 5 / 10 / 20 / 80: 8.0 / 13.1 / 17.3 / 23.1 / 31.2 / 37.6 / 44.5
 (random viewings across sessions; see the test-order correction above). Controls at chance (0.47-0.59).
 Chance = 0.5%. sub-08..10 were dev users during development (slightly optimistic folds).
+
+## Hypernetwork vs number of training users (R3 with vs without its context hypernetwork, 2026-12-11)
+LOSO-lite, U random training users per fold (identical subsets for both arms), val single Top-1, hyp / no-hyp (diff):
+
+| U | zero | cal300 | n200 m0 | m30 | m100 | m300 | m1000 |
+|---|---|---|---|---|---|---|---|
+| 2 | 3.45 / 3.35 (+0.10) | 4.29 / 3.89 (+0.40) | +0.38 | +0.47 | +0.64 | +0.99 | +0.42 |
+| 4 | 5.11 / 5.36 (-0.25) | 6.61 / 6.19 (+0.43) | -0.75 | -0.19 | +0.40 | +0.32 | -0.04 |
+| 6 | 5.99 / 6.29 (-0.30) | 8.15 / 7.45 (+0.70) | -0.48 | +0.15 | +0.71 | +1.06 | -0.12 |
+| 9 | 6.56 / 7.87 (-1.31) | 8.95 / 8.41 (+0.54) | -1.13 | +0.21 | +0.18 | +0.48 | +0.34 |
+
+Trend of the hypernetwork's advantage per doubling of users (bootstrap 95% CI over held-out users): zero-label
+-0.58 [-0.96, -0.19]; cal300 +0.10 [-0.50, 0.47]; ladder m = 30 / 100 / 300 / 1000: -0.10 / -0.15 / -0.14 / -0.08 (all
+CIs include 0). U = 9 hyp arm = R3L (same code, run earlier).
+Verdict: the "hypernetwork needs more users" hypothesis is not supported. With labels, its advantage is a constant
+warm start (+0.4-0.7 at 300 labels at every U); without labels it costs accuracy, increasingly with more users (the
+no-hypernetwork R3 is +1.3 better at U = 9 without labels). Within U <= 9 there is no sign of amortisation improving
+with user diversity.
