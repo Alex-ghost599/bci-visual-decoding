@@ -706,3 +706,36 @@ model that never saw a consumer headset reaches 1.3-1.4 single trial / 8% at 80 
 users, on a par with models trained on 17 Alljoined users (1.2-1.7 single). Covariance recolouring (whitening idea):
 small single-trial gain, CI touching 0, and it costs at 80 viewings: not a robust gain. Follow-up queued: per-user
 latency estimated label-free from the user's evoked GFP (xshift).
+
+## Posterior hypernetwork on STACK-k, meta-trained on out-of-sample users (scripts/posterior_adapt.py, 2026-12-11)
+10 STACK-k LOSO folds retrained with embedding dumps (loso-STACKkD: zero 9.40, cal300 10.34, = STACK-k within noise).
+Offline, embedding space, frozen backbone; per held-out user the hypernetwork is meta-trained on the other 9 users'
+dumps (each out-of-sample to its own fold's backbone). It maps invariant statistics of the supplied data (n, m, data
+quality, offsets, leave-one-out accuracies) to the hyperparameters of a closed-form posterior (recentring strength,
+ridge strength per head, head weights). Reproduction: offline recentring = harness zero on 10/10 users (one 0.05 off).
+Val single Top-1, gain over recentring (bootstrap 95% CI over 10 users, users up); n = 4000 unlabelled:
+
+| labels m, data | pooled setting | per-user LOO | hypernetwork | hyper - pooled |
+|---|---|---|---|---|
+| 0, single | -0.05 | 0 | -0.02 [-0.29, 0.24] | +0.03 |
+| 30, single | -0.03 | +0.05 | -0.14 [-0.32, 0.05] | -0.11 |
+| 100, single | +0.13 | +0.09 | +0.27 [0.03, 0.49] 8/10 | +0.14 |
+| 300, single | +0.23 | +0.20 | **+0.97 [0.60, 1.35] 10/10** | **+0.73 [0.48, 1.03] 10/10** |
+| 300, 2-viewing avg | +0.23 | +0.28 | **+1.39 [1.06, 1.71] 10/10** | +1.16 [0.89, 1.43] 10/10 |
+| 300, 4-viewing avg | +0.63 | +0.38 | **+1.44 [1.13, 1.74] 10/10** | +0.80 [0.53, 1.13] 10/10 |
+| 1000, single | +1.07 | +0.66 | +1.94 [1.49, 2.44] 10/10 | +0.87 [0.48, 1.28] 9/10 |
+| 1000, 4-viewing avg | +2.97 | +2.77 | +2.53 [2.16, 2.87] 10/10 | -0.44 [-0.93, 0.02] |
+
+n = 200 is the same within noise (m = 300 single: +0.95, 10/10). The "oracle" grid (a, lam tuned on the user's own
+val queries, equal head weights) gains +0.61 at m = 300 single: the hypernetwork beats it, so per-user head weighting
+is part of its gain (ablation with equal weights running).
+Against STACK-k's input-space SGD calibration (same folds, n = 4000, m = 300 single): 10.41 vs 10.34, +0.06
+[-0.46, 0.68], 4/10: equal, by a different route (embedding-space posterior; the two are not yet combined).
+Verdict: first positive result for an amortised per-user hypernetwork on the best model. It needs labels (no gain at
+m <= 30), beats the same posterior with a pooled setting or per-user leave-one-out tuning at m = 100-1000, and
+cleaner supplied data (2-4 viewing averages) raises its gain from +1.0 to +1.4. Zero-label: no gain.
+
+## Per-user latency for the consumer headset (xshift), 20 Alljoined users
+Shift estimated label-free per user (evoked GFP matched to the lab users'): mostly 12 samples (48 ms; range 32-120 ms,
+one at the 120 ms bound). Vs the fixed 56 ms shift: single trial -0.04 [-0.28, 0.18] (zero) / +0.02 (cal300); 80
+viewings +1.6 [-0.7, 4.1] / +2.0 [-0.4, 4.8]. Neutral: the fixed population shift captures it.
