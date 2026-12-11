@@ -602,7 +602,7 @@ learned neighbour explaining-away (x - sum_L G_L(f_L), G_L linear, trained joint
 +1..+4 for every (subject, training image, stored repetition), from the BIDS events. Stored repetition r = the
 (3, 0, 2, 1)[r]-th showing in (session, run, onset) order for images shown 4 times (unique best of all 24 orders by
 the previous image's predictive power, sub-01); images shown 5-6 times (4%) are marked unknown. 100% agreement with
-sub-01's raw-derived order. Per-user check, out-of-sample R^2 at 0-200 ms: previous image 0.023-0.050% vs shuffled
+sub-01's raw-derived order. Per-user check, out-of-sample R^2 at 200-400 ms (the release array starts at 0 s): previous image 0.023-0.050% vs shuffled
 -0.001%, 50-100% of the own image's 0.023-0.080%, on all 10 users.
 Correction: the release's 80 test repetitions are **not** in session order (a fixed shuffle). The "k consecutive
 viewings" averages of the ladder therefore mix sessions/days; they are averages of k random viewings, not k

@@ -10,8 +10,8 @@ times (about 4%) have no fixed rule and are marked unknown. The order comes from
 sequences are numbered within blocks, so a stream position is (session, run, block, sequence, img_in_sequence).
 Checked against sub-01's raw-derived stream order: 100% agreement at every lag.
 
-Each subject is checked: the previous image (lag -1) must predict that subject's release epochs at 0-200 ms better
-than a shuffled neighbour assignment (cross-validated ridge); a wrong mapping gives no difference.
+Each subject is checked: the previous image (lag -1) must predict that subject's release epochs better
+than a shuffled neighbour assignment at 200-400 ms (cross-validated ridge); a wrong mapping gives no difference.
 
   python scripts/build_neighbours.py
 """
@@ -66,10 +66,10 @@ def build(sub: str) -> np.ndarray:
 
 
 def check(sub: str, nb: np.ndarray, feats: torch.Tensor, dev) -> dict:
-    """Out-of-sample R^2 at 0-200 ms (% of variance) from the features of: the trial's own image (positive control),
+    """Out-of-sample R^2 at 200-400 ms (% of variance) from the features of: the trial's own image (positive control),
     the mapped previous image (lag -1), and a shuffled previous image (negative control). All training trials."""
     X = np.load(COMPACT / sub / "eeg_training_f16.npy", mmap_mode="r")
-    Y = torch.from_numpy(np.ascontiguousarray(X[:, :, :, 50:100])).float().to(dev)  # (16540, 4, 63, 50), 0-200 ms
+    Y = torch.from_numpy(np.ascontiguousarray(X[:, :, :, 50:100])).float().to(dev)  # (16540, 4, 63, 50), 200-400 ms (the release array starts at 0 s)
     Y = Y.view(16540, 4, 63, 10, 5).mean(4).flatten(2)  # 20 ms bins
     j = LAGS.index(-1)
     prev = torch.from_numpy(nb[:, :, j].astype(np.int64)).to(dev)
@@ -106,8 +106,8 @@ def main() -> int:
         nb = build(sub)
         known = float((nb >= 0).mean())
         chk = check(sub, nb, feats, dev)
-        report[sub] = {"known": known, "r2_0_200ms": chk}
-        print(f"{sub}: known {100 * known:.1f}%  R^2 0-200 ms: own {chk['own']:.3f}%  prev {chk['prev']:.3f}%  prev shuffled {chk['prev_shuffled']:.3f}%", flush=True)
+        report[sub] = {"known": known, "r2_200_400ms": chk}
+        print(f"{sub}: known {100 * known:.1f}%  R^2 200-400 ms: own {chk['own']:.3f}%  prev {chk['prev']:.3f}%  prev shuffled {chk['prev_shuffled']:.3f}%", flush=True)
         tmp = OUT / f"{sub}.tmp.npz"
         np.savez(tmp, train=nb, lags=np.array(LAGS))
         tmp.rename(OUT / f"{sub}.npz")
