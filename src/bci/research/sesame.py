@@ -32,7 +32,8 @@ STAGE1_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l20")
 STAGE2_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l31", "vith14_l10", "dinov2g_l16")
 MAIN = "internvit6b_l28"
 CFG = dict(epochs1=50, epochs2=30, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
-           aux_w=0.7, mix=True, centre=True, tau0=0.07)
+           aux_w=0.7, mix=True, centre=True, tau0=0.07,
+           rand_k=True)  # proposal A: real trials are averages of a random subset of 1-4 stored repetitions (deployment queries: 1-k viewings)
 
 
 class Head(torch.nn.Module):
@@ -81,6 +82,17 @@ def train(ctx):
     rng = np.random.RandomState(ctx.seed)
     X = torch.stack([ctx.eeg[s].to(dev).float().mean(1).half() for s in ctx.subjects])  # (S, N, C, T) 4-rep averages
     S, N, C, T = X.shape
+    XR = torch.stack([ctx.eeg[s] for s in ctx.subjects]).to(dev) if c["rand_k"] else None  # (S, N, R, C, T) f16
+
+    def real_trials(subj, rows):
+        """4-repetition averages (SESAME) or, with rand_k, averages of a random non-empty subset of the repetitions."""
+        if XR is None:
+            return X[subj, rows].float()
+        R = XR.size(2)
+        k = torch.randint(1, R + 1, (rows.numel(), 1), device=dev)
+        order = torch.rand(rows.numel(), R, device=dev).argsort(1)
+        w = (order < k).float() / k  # (B, R) weights of a random k-subset
+        return torch.einsum("br,brct->bct", w, XR[subj, rows].float())
     m = X.float().mean(1)  # subject mean ERPs (S, C, T)
     mbar = m.mean(0)
     D = m - mbar
@@ -104,11 +116,11 @@ def train(ctx):
     def batch_real(imgs):
         rows = imgs.repeat(S)
         subj = torch.arange(S, device=dev).repeat_interleave(imgs.numel())
-        x = X[subj, rows].float()
+        x = real_trials(subj, rows)
         if c["mix"]:
             other = (subj + torch.from_numpy(rng.randint(1, S, rows.numel())).to(dev)) % S
             lam = torch.from_numpy(rng.beta(0.5, 0.5, rows.numel())).float().to(dev)[:, None, None]
-            x = lam * x + (1 - lam) * X[other, rows].float()
+            x = lam * x + (1 - lam) * real_trials(other, rows)
         return x, torch.arange(imgs.numel(), device=dev).repeat(S)
 
     def batch_syn(imgs):
