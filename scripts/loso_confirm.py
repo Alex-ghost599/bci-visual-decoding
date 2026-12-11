@@ -151,6 +151,9 @@ def main() -> int:
                     help="cross-dataset test (e.g. Alljoined, consumer headset): held-out users come from this compact root; "
                          "--heldout may be a comma-separated list, all evaluated with one model trained on all 10 EEG2 users "
                          "restricted to the held-out data's channels")
+    ap.add_argument("--dump-emb", default=None,
+                    help="save the held-out user's per-head embeddings (method.dump_embeddings) to DIR/<user>.npz, for "
+                         "offline per-user adaptation studies (no pickles)")
     ap.add_argument("--ladder", action="store_true",
                     help="also evaluate the realism ladder: unlabelled n x labelled m x query repetitions k")
     args = ap.parse_args()
@@ -247,6 +250,12 @@ def main() -> int:
                           "test_single_top5_descriptive": 100 * np.mean(s5),
                           "test_avg80_top1_descriptive": 100 * a1, "test_avg80_top5_descriptive": 100 * a5}
             print(name, track, json.dumps({k: round(v, 2) for k, v in res[track].items()}), flush=True)
+        if args.dump_emb:
+            arrs = method.dump_embeddings(model, held, device)
+            d = Path(args.dump_emb); d.mkdir(parents=True, exist_ok=True)
+            tmp = d / f"{name}.tmp.npz"
+            np.savez(tmp, **arrs)
+            os.replace(tmp, d / f"{name}.npz")
         if args.controls:
             res["controls"] = controls(method, model, held, feats, train_images, val_concepts, unlabeled, calib, device)
         if args.ladder:
