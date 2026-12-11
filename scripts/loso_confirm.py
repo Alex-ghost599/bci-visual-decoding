@@ -45,7 +45,7 @@ def _msqrt(C: torch.Tensor, power: float) -> torch.Tensor:
     return (V * w.clamp_min(w.max() * 1e-6) ** power @ V.t()).float()
 
 
-def align_user(held, steps, C_lab, train_images, device, shift=14, clip=8.0):
+def align_user(held, steps, C_lab, train_images, device, shift=14, clip=8.0, gfp_lab=None, max_shift=30):
     """Label-free per-user alignment of a held-out user's EEG (all their trials, with statistics from 4000 of their
     training-image trials only): clip at `clip` SD per channel, shift `shift` samples earlier (zero-padded end),
     recolour the channel covariance onto C_lab. Returns a new SubjectData (float16, CPU)."""
@@ -68,10 +68,18 @@ def align_user(held, steps, C_lab, train_images, device, shift=14, clip=8.0):
 
     sample = held.train[rows, reps].to(device).float()  # (4000, C, T)
     sd = sample.std(dim=(0, 2))
+    if "xshift" in steps:  # per-user latency, label-free: align the user's evoked GFP to the lab users' (0..max_shift)
+        steps = [("shift" if s_ == "xshift" else s_) for s_ in steps]
+        gu = torch.maximum(torch.minimum(sample, clip * sd[:, None]), -clip * sd[:, None]).mean(0).std(0)
+        L = gu.numel() - max_shift
+        cc = [torch.corrcoef(torch.stack([gu[k : k + L], gfp_lab[:L]]))[0, 1].item() for k in range(max_shift + 1)]
+        shift = int(np.argmax(cc))
     if "clip" in steps or "shift" in steps:  # statistics for the recolouring after clipping / shifting
         sample = apply(held.train[rows, reps], sd).to(device).float()
     M = _msqrt(C_lab, 0.5) @ _msqrt(chan_cov(sample), -0.5) if "recolour" in steps else None
-    return dataclasses.replace(held, train=apply(held.train, sd, M), test=apply(held.test, sd, M))
+    out = dataclasses.replace(held, train=apply(held.train, sd, M), test=apply(held.test, sd, M))
+    out._shift = shift if "shift" in steps else 0
+    return out
 
 
 def topk(scores: torch.Tensor) -> tuple[float, float]:
@@ -258,7 +266,12 @@ def main() -> int:
     t0 = time.time()
     model = method.train(ctx)
     t_train = time.time() - t0
-    C_lab = None
+    C_lab = gfp_lab = None
+    if "xshift" in args.align:  # lab users' global field power of the mean evoked response (for per-user latency)
+        g = np.random.RandomState(SEED + 32)
+        erps = [x_[torch.from_numpy(g.randint(0, x_.shape[0], 4000)), torch.from_numpy(g.randint(0, x_.shape[1], 4000))]
+                .to(device).float().mean(0) for x_ in eeg.values()]
+        gfp_lab = torch.stack([e.std(0) for e in erps]).mean(0)
     if "recolour" in args.align:  # lab users' average single-trial channel covariance (time-demeaned), training rows
         g = np.random.RandomState(SEED + 31)
         covs = []
@@ -273,7 +286,8 @@ def main() -> int:
     def evaluate(name, align="none", extras=True):
         held = load_subject(Path(args.heldout_root) if args.heldout_root else root, name)
         if align != "none":
-            held = align_user(held, align.split("+"), C_lab, eval_images, device)
+            held = align_user(held, align.split("+"), C_lab, eval_images, device, gfp_lab=gfp_lab)
+            print(name, align, "shift", getattr(held, "_shift", None), flush=True)
         if use_nb:  # explain away the known stream neighbours of the held-out user's training-image trials
             held = dataclasses.replace(held, train=method.neighbour_correct(model, held.train, nb_table(name), device))
         data, reps = held.train, held.train.shape[1]
@@ -325,8 +339,10 @@ def main() -> int:
         aligns = args.align.split(",")
         for h in heldouts:
             res["users"][h] = evaluate(h, aligns[0])
-            res["users"][h]["align"] = {a: {t: evaluate(h, a, extras=False)[t] for t in ("zero", "cal300")}
-                                        for a in aligns[1:]}
+            res["users"][h]["align"] = {}
+            for a in aligns[1:]:
+                r_ = evaluate(h, a, extras=False)
+                res["users"][h]["align"][a] = {t: r_[t] for t in ("zero", "cal300")}
     else:
         res = evaluate(heldouts[0])
     out_path.parent.mkdir(parents=True, exist_ok=True)
