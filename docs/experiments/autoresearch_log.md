@@ -672,3 +672,18 @@ Verdict: the "hypernetwork needs more users" hypothesis is not supported. With l
 warm start (+0.4-0.7 at 300 labels at every U); without labels it costs accuracy, increasingly with more users (the
 no-hypernetwork R3 is +1.3 better at U = 9 without labels). Within U <= 9 there is no sign of amortisation improving
 with user diversity.
+
+## Cross-headset zero-shot: lab-trained STACK-k on Alljoined (consumer headset), 2026-12-11
+STACK-k trained on all 10 THINGS-EEG2 users restricted to the 32 Alljoined electrodes, evaluated on all 20 Alljoined
+users (`loso_confirm --heldout-root`), no alignment. 200-way, chance 0.5:
+
+| track | val single | test single | test 80-viewing average |
+|---|---|---|---|
+| zero | 0.83 ± 0.24 | 0.69 ± 0.22 | 1.97 ± 1.85 |
+| cal300 | 0.77 ± 0.20 | 0.67 ± 0.24 | 1.95 ± 2.09 |
+
+Ladder: flat in n and m (val single 0.67-0.75 at n = 50-4000, m = 0-1000); 5 viewings 1.0, 80 viewings 2.0.
+For scale: models trained on 17 Alljoined users reach 1.2-1.7 single trial on Alljoined dev users (AJ-R3, AJ-LL).
+Verdict: the lab model barely transfers (just above chance); input-adapter calibration with 300 labels does not
+recover it. Follow-up queued: label-free per-user alignment (8-SD clipping, 56 ms latency shift, channel-covariance
+recolouring onto the lab users' average, the setting the whitening ideas were designed for).
