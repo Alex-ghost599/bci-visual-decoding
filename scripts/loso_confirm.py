@@ -13,6 +13,7 @@ Runs ``bci.research.method`` from the checkout this script lives in. For a held-
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import sys
@@ -78,6 +79,7 @@ def controls(method, model, held, feats, train_images, val_concepts, unlabeled, 
     return out
 
 
+NB_DIR = Path("/workspace/data/bci/things-eeg2-atm/neighbours")
 LADDER_N = (50, 200, 1000, 4000)  # unlabelled trials of the new user
 LADDER_M = (0, 30, 100, 300, 1000)  # labelled calibration trials
 LADDER_K_VAL = (1, 2, 3, 4)  # query = average of k viewings (validation images have 4)
@@ -134,6 +136,11 @@ def main() -> int:
                     help="data-scaling study: train on a random subset of U of the 9 training users (0 = all)")
     ap.add_argument("--image-frac", type=float, default=1.0,
                     help="data-scaling study: train on a random fraction of the training images (same subset for every user)")
+    ap.add_argument("--neighbours", action="store_true",
+                    help="proposal B: give the method the stream neighbours of every training trial, and correct the held-out "
+                         "user's training-image trials with method.neighbour_correct (test trials: no mapping, uncorrected)")
+    ap.add_argument("--neighbours-shuffled", action="store_true",
+                    help="control for --neighbours: every trial gets another trial's neighbours (same subject)")
     ap.add_argument("--ladder", action="store_true",
                     help="also evaluate the realism ladder: unlabelled n x labelled m x query repetitions k")
     args = ap.parse_args()
@@ -160,6 +167,15 @@ def main() -> int:
     eeg = {s: load_subject(root, s).train[torch.from_numpy(rows)] for s in train_subj}
     ctx = method.TrainContext(subjects=train_subj, eeg=eeg, images=train_images, img_feat=feats.train_img,
                               txt_feat=feats.train_txt, steps=args.steps, device=device, seed=SEED)
+    use_nb = args.neighbours or args.neighbours_shuffled
+    if use_nb:
+        def nb_table(s):
+            nb = np.load(NB_DIR / f"{s}.npz")["train"]  # (16540 images, 4 reps, lags) global image ids, -1 unknown
+            if args.neighbours_shuffled:  # another (image, rep)'s neighbours: same statistics, no relation to the stream
+                flat = nb.reshape(-1, nb.shape[2])
+                nb = flat[np.random.RandomState(SEED + 21 + int(s[-2:])).permutation(len(flat))].reshape(nb.shape)
+            return nb
+        ctx.extra = {"neighbours": {s: nb_table(s) for s in train_subj}}
     t0 = time.time()
     model = method.train(ctx)
     t_train = time.time() - t0
@@ -167,6 +183,8 @@ def main() -> int:
 
     train_images = eval_images
     held = load_subject(root, args.heldout)
+    if use_nb:  # explain away the known stream neighbours of the held-out user's training-image trials
+        held = dataclasses.replace(held, train=method.neighbour_correct(model, held.train, nb_table(args.heldout), device))
     data, reps = held.train, held.train.shape[1]
     rng = np.random.RandomState(SEED + 1)
     pick = rng.choice(train_images, size=N_UNLABELED, replace=True)
@@ -175,6 +193,7 @@ def main() -> int:
     calib = (data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, N_CALIB))].float(),
              feats.train_img[torch.from_numpy(cal_img)])
     res = {"heldout": args.heldout, "train_s": round(t_train), "steps": args.steps,
+           "neighbours": ("shuffled" if args.neighbours_shuffled else "real") if use_nb else None,
            "train_users": train_subj, "n_train_images": int(len(ctx.images))}
     test_gal = feats.test_img.to(device)
     for track, c in (("zero", None), ("cal300", calib)):
