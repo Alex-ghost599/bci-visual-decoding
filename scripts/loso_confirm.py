@@ -112,9 +112,12 @@ def ladder(method, model, held, feats, train_images, val_concepts, device) -> di
                         q = data[idx][:, torch.randperm(reps, generator=krng)[:k]].float().mean(1)
                         acc.append(topk(pred.scores(q.to(device), feats.train_img[idx].to(device)))[0])
                     row[f"val_k{k}"] = 100 * float(np.mean(acc))
+                R_test = held.test.shape[1]
                 for k in LADDER_K_TEST:
+                    if k > R_test and k != 80:
+                        continue
                     acc = []
-                    for r in range(0, 80 - k + 1, k):  # disjoint full blocks of k consecutive viewings
+                    for r in range(0, max(R_test - k, 0) + 1, k):  # disjoint full blocks of k stored viewings (k = 80: all)
                         q = held.test[:, r : r + k].float().mean(1)
                         acc.append(topk(pred.scores(q.to(device), test_gal))[0])
                     row[f"test_k{k}"] = 100 * float(np.mean(acc))
@@ -144,6 +147,10 @@ def main() -> int:
     ap.add_argument("--extra-root", default=None,
                     help="proposal C: extra training users in the compact layout (e.g. 49 THINGS-EEG1 users, one viewing of "
                          "each EEG2 training image), passed as ctx.extra['users']; training images only")
+    ap.add_argument("--heldout-root", default=None,
+                    help="cross-dataset test (e.g. Alljoined, consumer headset): held-out users come from this compact root; "
+                         "--heldout may be a comma-separated list, all evaluated with one model trained on all 10 EEG2 users "
+                         "restricted to the held-out data's channels")
     ap.add_argument("--ladder", action="store_true",
                     help="also evaluate the realism ladder: unlabelled n x labelled m x query repetitions k")
     args = ap.parse_args()
@@ -157,9 +164,18 @@ def main() -> int:
     feats = load_features(root)
     train_concepts, val_concepts = concept_split(SPLIT_SEED, N_VAL)
     train_images = images_of(train_concepts)
-    train_subj = [s for s in SUBJECTS if s != args.heldout]
+    heldouts = args.heldout.split(",")
+    ch_idx = None
+    if args.heldout_root:  # other dataset: train on every EEG2 user, on the channels the held-out headset has
+        train_subj = list(SUBJECTS)
+        ho_ch = json.loads((Path(args.heldout_root) / heldouts[0] / "meta.json").read_text())["ch_names"]
+        eeg2_ch = json.loads((root / SUBJECTS[0] / "meta.json").read_text())["training"]["ch_names"]
+        ch_idx = torch.tensor([eeg2_ch.index(c) for c in ho_ch])
+    else:
+        assert len(heldouts) == 1, "several held-out users only with --heldout-root"
+        train_subj = [s for s in SUBJECTS if s != args.heldout]
     eval_images = train_images  # the held-out user's unlabelled / calibration pools always draw from all training images
-    sub_rng = np.random.RandomState(SEED + 11 + int(args.heldout[-2:]))  # a different subset in every fold
+    sub_rng = np.random.RandomState(SEED + 11 + int(heldouts[0][-2:]))  # a different subset in every fold
     if args.train_users:
         train_subj = sorted(sub_rng.choice(train_subj, args.train_users, replace=False).tolist())
     if args.image_frac < 1.0:
@@ -168,6 +184,8 @@ def main() -> int:
     if args.shuffle_train:  # same permutation for every user: a consistent but wrong EEG-image pairing
         rows = train_images[np.random.RandomState(SEED + 99).permutation(len(train_images))]
     eeg = {s: load_subject(root, s).train[torch.from_numpy(rows)] for s in train_subj}
+    if ch_idx is not None:
+        eeg = {s: x[:, :, ch_idx].contiguous() for s, x in eeg.items()}
     ctx = method.TrainContext(subjects=train_subj, eeg=eeg, images=train_images, img_feat=feats.train_img,
                               txt_feat=feats.train_txt, steps=args.steps, device=device, seed=SEED)
     if args.extra_root:
@@ -193,44 +211,53 @@ def main() -> int:
     del eeg
 
     train_images = eval_images
-    held = load_subject(root, args.heldout)
-    if use_nb:  # explain away the known stream neighbours of the held-out user's training-image trials
-        held = dataclasses.replace(held, train=method.neighbour_correct(model, held.train, nb_table(args.heldout), device))
-    data, reps = held.train, held.train.shape[1]
-    rng = np.random.RandomState(SEED + 1)
-    pick = rng.choice(train_images, size=N_UNLABELED, replace=True)
-    unlabeled = data[torch.from_numpy(pick), torch.from_numpy(rng.randint(0, reps, N_UNLABELED))].float()
-    cal_img = rng.choice(train_images, size=N_CALIB, replace=False)
-    calib = (data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, N_CALIB))].float(),
-             feats.train_img[torch.from_numpy(cal_img)])
-    res = {"heldout": args.heldout, "train_s": round(t_train), "steps": args.steps,
-           "neighbours": ("shuffled" if args.neighbours_shuffled else "real") if use_nb else None,
-           "extra_users": len((ctx.extra or {}).get("users", {})),
-           "train_users": train_subj, "n_train_images": int(len(ctx.images))}
-    test_gal = feats.test_img.to(device)
-    for track, c in (("zero", None), ("cal300", calib)):
-        with torch.enable_grad():
-            pred = method.adapt(model, unlabeled, c, device)
-        with torch.no_grad():
-            v1, v5 = [], []
-            for j in range(10):
-                idx = torch.from_numpy(val_concepts * 10 + j)
-                a, b = topk(pred.scores(data[idx, j % reps].float().to(device), feats.train_img[idx].to(device)))
-                v1.append(a); v5.append(b)
-            s1, s5 = [], []
-            for r in range(20):
-                a, b = topk(pred.scores(held.test[:, r].float().to(device), test_gal))
-                s1.append(a); s5.append(b)
-            a1, a5 = topk(pred.scores(held.test.float().mean(1).to(device), test_gal))
-        res[track] = {"val_single_top1": 100 * np.mean(v1), "val_single_top5": 100 * np.mean(v5),
-                      "test_single_top1_descriptive": 100 * np.mean(s1),
-                      "test_single_top5_descriptive": 100 * np.mean(s5),
-                      "test_avg80_top1_descriptive": 100 * a1, "test_avg80_top5_descriptive": 100 * a5}
-        print(args.heldout, track, json.dumps({k: round(v, 2) for k, v in res[track].items()}), flush=True)
-    if args.controls:
-        res["controls"] = controls(method, model, held, feats, train_images, val_concepts, unlabeled, calib, device)
-    if args.ladder:
-        res["ladder"] = ladder(method, model, held, feats, train_images, val_concepts, device)
+
+    def evaluate(name):
+        held = load_subject(Path(args.heldout_root) if args.heldout_root else root, name)
+        if use_nb:  # explain away the known stream neighbours of the held-out user's training-image trials
+            held = dataclasses.replace(held, train=method.neighbour_correct(model, held.train, nb_table(name), device))
+        data, reps = held.train, held.train.shape[1]
+        rng = np.random.RandomState(SEED + 1)
+        pick = rng.choice(train_images, size=N_UNLABELED, replace=True)
+        unlabeled = data[torch.from_numpy(pick), torch.from_numpy(rng.randint(0, reps, N_UNLABELED))].float()
+        cal_img = rng.choice(train_images, size=N_CALIB, replace=False)
+        calib = (data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, N_CALIB))].float(),
+                 feats.train_img[torch.from_numpy(cal_img)])
+        res = {"heldout": name, "train_s": round(t_train), "steps": args.steps,
+               "neighbours": ("shuffled" if args.neighbours_shuffled else "real") if use_nb else None,
+               "extra_users": len((ctx.extra or {}).get("users", {})),
+               "train_users": train_subj, "n_train_images": int(len(ctx.images))}
+        test_gal = feats.test_img.to(device)
+        for track, c in (("zero", None), ("cal300", calib)):
+            with torch.enable_grad():
+                pred = method.adapt(model, unlabeled, c, device)
+            with torch.no_grad():
+                v1, v5 = [], []
+                for j in range(10):
+                    idx = torch.from_numpy(val_concepts * 10 + j)
+                    a, b = topk(pred.scores(data[idx, j % reps].float().to(device), feats.train_img[idx].to(device)))
+                    v1.append(a); v5.append(b)
+                s1, s5 = [], []
+                for r in range(20):
+                    a, b = topk(pred.scores(held.test[:, r].float().to(device), test_gal))
+                    s1.append(a); s5.append(b)
+                a1, a5 = topk(pred.scores(held.test.float().mean(1).to(device), test_gal))
+            res[track] = {"val_single_top1": 100 * np.mean(v1), "val_single_top5": 100 * np.mean(v5),
+                          "test_single_top1_descriptive": 100 * np.mean(s1),
+                          "test_single_top5_descriptive": 100 * np.mean(s5),
+                          "test_avg80_top1_descriptive": 100 * a1, "test_avg80_top5_descriptive": 100 * a5}
+            print(name, track, json.dumps({k: round(v, 2) for k, v in res[track].items()}), flush=True)
+        if args.controls:
+            res["controls"] = controls(method, model, held, feats, train_images, val_concepts, unlabeled, calib, device)
+        if args.ladder:
+            res["ladder"] = ladder(method, model, held, feats, train_images, val_concepts, device)
+        return res
+
+    if args.heldout_root:
+        res = {"heldout_root": args.heldout_root, "train_s": round(t_train), "train_users": train_subj,
+               "users": {h: evaluate(h) for h in heldouts}}
+    else:
+        res = evaluate(heldouts[0])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(res, indent=1))
