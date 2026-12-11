@@ -167,7 +167,7 @@ class Hyper(torch.nn.Module):
             H * torch.softmax(o[1 + H :], 0)
 
 
-def meta_train(users, train_images, steps, seed, log=None):
+def meta_train(users, train_images, steps, seed, log=None, equal_weights=False):
     rng = np.random.RandomState(seed)
     torch.manual_seed(seed)
     H = users[0]["tmean"].size(0)
@@ -184,6 +184,8 @@ def meta_train(users, train_images, steps, seed, log=None):
             with torch.no_grad():
                 f = features(U, E_unl, E_lab, T_lab, n, m, kind)
             a, lam, w = net(f)
+            if equal_weights:
+                w = torch.ones_like(w)
             st = State(U, E_unl, E_lab, T_lab, a, lam, w)
             pool = train_images if li is None else np.setdiff1d(train_images, li)
             q = torch.from_numpy(rng.choice(pool, 200, replace=False))
@@ -204,6 +206,8 @@ def main() -> int:
     ap.add_argument("--users", default=None, help="comma-separated (default: every dumped user)")
     ap.add_argument("--seeds", type=int, default=5, help="context draws per cell")
     ap.add_argument("--meta-steps", type=int, default=3000)
+    ap.add_argument("--equal-weights", action="store_true",
+                    help="ablation: the hypernetwork sets only a and lam; head weights stay equal (training and evaluation)")
     ap.add_argument("--harness", default="/workspace/data/bci/autoresearch/loso-STACKkD-{s}.json")
     args = ap.parse_args()
     torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))
@@ -236,7 +240,7 @@ def main() -> int:
             continue
         t0 = time.time()
         U, others = users[s], [users[o] for o in names if o != s]
-        net = meta_train(others, train_images, args.meta_steps, SEED + int(s[-2:]), log)
+        net = meta_train(others, train_images, args.meta_steps, SEED + int(s[-2:]), log, args.equal_weights)
         res = {}
         for n in NS:
             for m in MS:
@@ -271,6 +275,8 @@ def main() -> int:
                             cell["loo"].append(cell["recentre"][-1])
                         with torch.no_grad():
                             a, lam, w = net(features(U, E_unl, E_lab, T_lab, n, m, kind))
+                            if args.equal_weights:
+                                w = eq
                             cell["hyper"].append(val_top1(U, State(U, E_unl, E_lab, T_lab, a, lam, w), val_concepts))
                         cell["oracle"].append(max(val_top1(U, State(U, E_unl, E_lab, T_lab, a, full(lam), eq), val_concepts)
                                                   for a, lam in grid))
