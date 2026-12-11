@@ -22,5 +22,6 @@ BCI_COMPACT_ROOT=$DATA/things-eeg2-atm/compact D1_DIR=$DATA/runs/d1-ttt-alignmen
   GPU=${M1_GPU:-1} setsid nohup nice -n 10 bash scripts/run_m1.sh >> "$DATA/logs/m1.log" 2>&1 < /dev/null &
 setsid nohup bash scripts/prepare_alljoined.sh >> "$DATA/alljoined/prepare.log" 2>&1 < /dev/null 9>&- &
 setsid nohup bash scripts/fetch_vision_models.sh >> "$DATA/pretrained/hf/fetch.log" 2>&1 < /dev/null 9>&- &
+setsid nohup bash scripts/run_posterior.sh >> "$DATA/autoresearch/posterior.log" 2>&1 < /dev/null 9>&- &
 setsid nohup nice -n 10 bash scripts/ar_queue.sh >> "$DATA/autoresearch/queue.log" 2>&1 < /dev/null 9>&- &
 echo "launched fetch, D1, M1 (raw route only with RAW=1) (logs in $DATA/logs)"
