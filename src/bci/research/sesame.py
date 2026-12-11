@@ -239,3 +239,33 @@ def adapt(model, unlabeled, calib, device):
     for p in model.parameters():
         p.requires_grad_(True)
     return Predictor(model, device, u, A.detach())
+
+
+@torch.no_grad()
+def dump_embeddings(model, held, device, bs=1000):
+    """Held-out user's normalised per-head embeddings (before recentring) for offline adaptation studies.
+    single (N, R, H, D): every stored viewing of the training images; avg2 (N, R//2, H, D): inputs averaged over
+    viewings (0,1), (2,3); avgR (N, H, D): all R viewings averaged; test (200, Rt, H, D) single test viewings;
+    test_avg (200, H, D): all test viewings averaged; tgt (N + 200, H, D): normalised projected targets (training
+    images, then test images); tmean (H, D). H follows `heads` (model.test_heads order); float16."""
+    model.eval()
+    heads = list(model.test_heads)
+
+    def emb(x):  # (B, C, T) -> (B, H, D)
+        out = []
+        for i in range(0, x.size(0), bs):
+            h = model.trunk(x[i : i + bs].to(device).float())
+            out.append(torch.stack([F.normalize(model.heads[k](h), dim=1) for k in heads], 1).half().cpu())
+        return torch.cat(out)
+
+    tr, te = held.train, held.test  # (N, R, C, T), (200, Rt, C, T)
+    N, R = tr.shape[:2]
+    single = emb(tr.flatten(0, 1)).view(N, R, len(heads), -1)
+    avg2 = torch.stack([emb(tr[:, j : j + 2].float().mean(1)) for j in range(0, R - 1, 2)], 1)
+    avgR = emb(tr.float().mean(1))
+    test = emb(te.flatten(0, 1)).view(te.shape[0], te.shape[1], len(heads), -1)
+    test_avg = emb(te.float().mean(1))
+    tgt = torch.stack([F.normalize(model.img_proj[k](model.tables[k].to(device)), dim=1).half().cpu() for k in heads], 1)
+    tmean = torch.stack([model.tmean[k].half().cpu() for k in heads])
+    return {"single": single.numpy(), "avg2": avg2.numpy(), "avgR": avgR.numpy(), "test": test.numpy(),
+            "test_avg": test_avg.numpy(), "tgt": tgt.numpy(), "tmean": tmean.numpy(), "heads": np.array(heads)}
