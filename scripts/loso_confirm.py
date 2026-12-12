@@ -301,6 +301,7 @@ def main() -> int:
                "neighbours": ("shuffled" if args.neighbours_shuffled else "real") if use_nb else None,
                "extra_users": len((ctx.extra or {}).get("users", {})),
                "train_users": train_subj, "n_train_images": int(len(ctx.images))}
+        model.heldout_name = name  # for methods with per-user resources trained on the other users (e.g. posterior nets)
         test_gal = feats.test_img.to(device)
         for track, c in (("zero", None), ("cal300", calib)):
             with torch.enable_grad():
