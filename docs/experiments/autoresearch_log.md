@@ -760,3 +760,12 @@ m = 0 9.33 / 9.44, m = 30 10.21 / 9.47, m = 100 11.11 / 10.10, m = 300 11.60 / 1
 test 5 viewings m = 300 27.3 / 26.1, m = 1000 29.3 / 26.9. The ensemble also helps at 30 labels (+0.7), where the
 posterior alone did not.
 Pre-registered rule: first run passes (+0.81 > +0.2); replicate (loso-STACKkP-rep) queued before keeping.
+Replicate (loso-STACKkP-rep): +0.88 [0.52, 1.29] val single, 10/10; test single +0.51 [0.29, 0.70] 9/10; 80 viewings
+-0.10. Two-run mean paired gain: **+0.85 [0.48, 1.28], 10/10 users**. Decision (pre-registered rule): **kept**.
+New best (branch ar/STACKkP), 10-fold LOSO two-run means, val single: zero 9.40, cal300 **11.41** (plain STACK-k
+calibration on the same models 10.56); test single 8.02 / 9.48.
+Hypernetwork conclusion: an amortised per-user posterior, meta-trained on out-of-sample users and outputting the
+hyperparameters of a closed-form embedding-space posterior, adds +0.85 to the best model's calibration (30-1000
+labels: +0.7 to +1.0), none without labels and none at 80 viewings. Earlier hypernetworks (input-space proposals
+trained on the backbone's own, in-sample users) did not help. Not tested (10 users): a large hypernetwork that outputs
+the per-user parameters themselves.
