@@ -806,3 +806,12 @@ Verdict: the user-scaling law holds on the new best model (~+2 points single tri
 no saturation visible at 9). The posterior's gain does not depend on the number of training users. Forecast (log-
 linear extrapolation, not a measurement; noise ceiling ~20% single trial): 18 users ~12.8, 36 users ~14.7 single trial
 with 300 labels.
+
+## Caveat found while finalising (2026-12-12): LOSO replicates reused the training seed
+`scripts/ar_run.sh` gives a replicate another training seed only for tags ending in `-rep<digit>` and only
+`benchmark.py` read it; `loso_confirm.py` always trained with seed 20261208. So every LOSO "replicate" in this log
+(e.g. STACKk-rep, STACKkP-rep) retrained with the same seed and differed only by GPU non-determinism (per-user
+run-to-run differences of 0.05-0.8 points). Those replicates show robustness to retraining, not to the seed; seed
+variance may be larger. The paired posterior gain (+0.85, on/off on the same model) is unaffected. Fix: `--train-seed`
+(commit 63130c1); the final STACK-kP run (loso-STACKkP-final: controls, ladder, saved models) uses seed offset 2, so
+the reported STACK-kP numbers pool two seeds (0, run twice; 2).
