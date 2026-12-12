@@ -89,6 +89,7 @@ def main() -> int:
     data, nruns = {}, {}
     for label, tags, _ in METHODS:
         data[label], nruns[label] = pooled(res, tags)
+    methods = [m for m in METHODS if nruns[m[0]]]  # a reproduction directory may hold only some methods
     final = data["STACK-kP (final)"]
 
     w("# Final results: decoding seen images from a new user's single EEG trials\n")
@@ -103,13 +104,13 @@ def main() -> int:
     w("| method | runs | zero val Top-1 | zero val Top-5 | cal300 val Top-1 | cal300 val Top-5 | zero test Top-1 "
       "| cal300 test Top-1 | zero test 80-view | cal300 test 80-view | train (min/fold) |")
     w("|---|---|" + "---|" * 9)
-    for label, tags, _ in METHODS:
+    for label, tags, _ in methods:
         d = data[label]
         cells = [ms([val(d[s], t, k) for s in SUBJ]) for t, k, _ in COLS]
         tmin = np.mean([r["train_s"] for s in SUBJ for r in d[s]]) / 60
         w(f"| {label} | {nruns[label]} | " + " | ".join(cells) + f" | {tmin:.0f} |")
     w("")
-    for label, _, desc in METHODS:
+    for label, _, desc in methods:
         w(f"- **{label}**: {desc}.")
     w("- Training: one NVIDIA H100 80GB per fold (often shared by two folds); adaptation per user takes seconds.\n")
 
@@ -118,7 +119,7 @@ def main() -> int:
     w("|---|---|---|---|---|")
     for track in ("zero", "cal300"):
         a = [val(final[s], track, "val_single_top1") for s in SUBJ]
-        for other in ("ATM-S (subject-agnostic)", "R3", "STACK-k"):
+        for other in [o for o in ("ATM-S (subject-agnostic)", "R3", "STACK-k") if nruns[o]]:
             b = [val(data[other][s], track, "val_single_top1") for s in SUBJ]
             w(paired_row(f"STACK-kP vs {other}, {track}", a, b))
     a = [val(final[s], "cal300", "val_single_top1") for s in SUBJ]
