@@ -769,3 +769,20 @@ hyperparameters of a closed-form embedding-space posterior, adds +0.85 to the be
 labels: +0.7 to +1.0), none without labels and none at 80 viewings. Earlier hypernetworks (input-space proposals
 trained on the backbone's own, in-sample users) did not help. Not tested (10 users): a large hypernetwork that outputs
 the per-user parameters themselves.
+
+## STACK-kP on the consumer headset (20 Alljoined users, lab-trained, 2026-12-12)
+STACK-kP trained on the 10 lab users (32 shared channels); posterior hypernetwork meta-trained on all 10 lab users'
+dumps (all.pt, never saw consumer data). Paired on the same model, 20 users, cal = plain input calibration (300 labels):
+
+| alignment | metric | zero | cal | cal + posterior | posterior gain |
+|---|---|---|---|---|---|
+| clip + 56 ms shift | val single | 1.28 | 1.25 | **1.37** | +0.12 [0.01, 0.22], 14/20 |
+| | test single | 1.38 | 1.40 | **1.49** | +0.09 [0.02, 0.18], 12/20 |
+| | test 80 viewings | 8.10 | 8.02 | **10.15** | +2.13 [1.22, 3.13], 15/20 |
+| none | val single | 0.85 | 0.80 | 0.87 | +0.06 [-0.03, 0.17] |
+| | test 80 viewings | 1.97 | 1.92 | 3.02 | +1.10 [0.60, 1.63] |
+
+Ladder (clip + shift, n = 1000), m = 0 / 300 / 1000: val single 1.32 / 1.29 / 1.50; test 80 viewings 8.1 / 9.7 / 11.2.
+Verdict: on a new device, input calibration does nothing while the lab-trained posterior still adds a little (+0.1
+single, +2.1 at 80 viewings, CIs above 0). Best lab-only result on the consumer headset: 1.4-1.5 single trial,
+10-11% at 80 viewings (chance 0.5), without any training data from the device. The 56 ms shift remains the main lever.
