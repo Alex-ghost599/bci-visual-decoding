@@ -33,6 +33,55 @@ SPLIT_SEED, N_VAL, SEED = 20261205, 200, 20261208
 N_UNLABELED, N_CALIB = 4000, 300
 
 
+def chan_cov(x: torch.Tensor) -> torch.Tensor:
+    """(B, C, T) trials -> (C, C) average time-demeaned channel covariance (float32)."""
+    x = x.float()
+    x = x - x.mean(2, keepdim=True)
+    return torch.einsum("bct,bdt->cd", x, x) / (x.size(0) * x.size(2))
+
+
+def _msqrt(C: torch.Tensor, power: float) -> torch.Tensor:
+    w, V = torch.linalg.eigh(C.double())
+    return (V * w.clamp_min(w.max() * 1e-6) ** power @ V.t()).float()
+
+
+def align_user(held, steps, C_lab, train_images, device, shift=14, clip=8.0, gfp_lab=None, max_shift=30):
+    """Label-free per-user alignment of a held-out user's EEG (all their trials, with statistics from 4000 of their
+    training-image trials only): clip at `clip` SD per channel, shift `shift` samples earlier (zero-padded end),
+    recolour the channel covariance onto C_lab. Returns a new SubjectData (float16, CPU)."""
+    g = np.random.RandomState(SEED + 41)
+    rows, reps = torch.from_numpy(g.choice(train_images, 4000)), torch.from_numpy(g.randint(0, held.train.shape[1], 4000))
+
+    def apply(x, sd=None, M=None):  # (..., C, T) f16 CPU -> same
+        out = torch.empty_like(x)
+        flat, oflat = x.view(-1, *x.shape[-2:]), out.view(-1, *x.shape[-2:])
+        for i in range(0, flat.size(0), 4096):
+            b = flat[i : i + 4096].to(device).float()
+            if "clip" in steps:
+                b = torch.maximum(torch.minimum(b, clip * sd[:, None]), -clip * sd[:, None])
+            if "shift" in steps:
+                b = torch.cat([b[..., shift:], torch.zeros_like(b[..., :shift])], -1)
+            if M is not None:
+                b = torch.einsum("ij,bjt->bit", M, b)
+            oflat[i : i + 4096] = b.half().cpu()
+        return out
+
+    sample = held.train[rows, reps].to(device).float()  # (4000, C, T)
+    sd = sample.std(dim=(0, 2))
+    if "xshift" in steps:  # per-user latency, label-free: align the user's evoked GFP to the lab users' (0..max_shift)
+        steps = [("shift" if s_ == "xshift" else s_) for s_ in steps]
+        gu = torch.maximum(torch.minimum(sample, clip * sd[:, None]), -clip * sd[:, None]).mean(0).std(0)
+        L = gu.numel() - max_shift
+        cc = [torch.corrcoef(torch.stack([gu[k : k + L], gfp_lab[:L]]))[0, 1].item() for k in range(max_shift + 1)]
+        shift = int(np.argmax(cc))
+    if "clip" in steps or "shift" in steps:  # statistics for the recolouring after clipping / shifting
+        sample = apply(held.train[rows, reps], sd).to(device).float()
+    M = _msqrt(C_lab, 0.5) @ _msqrt(chan_cov(sample), -0.5) if "recolour" in steps else None
+    out = dataclasses.replace(held, train=apply(held.train, sd, M), test=apply(held.test, sd, M))
+    out._shift = shift if "shift" in steps else 0
+    return out
+
+
 def topk(scores: torch.Tensor) -> tuple[float, float]:
     """Top-1/Top-5 with pessimistic ties (a tie with the target counts against it), so constant or degenerate
     scores land at or below chance instead of at 100%."""
@@ -151,6 +200,12 @@ def main() -> int:
                     help="cross-dataset test (e.g. Alljoined, consumer headset): held-out users come from this compact root; "
                          "--heldout may be a comma-separated list, all evaluated with one model trained on all 10 EEG2 users "
                          "restricted to the held-out data's channels")
+    ap.add_argument("--align", default="none",
+                    help="with --heldout-root: comma-separated label-free alignments of each held-out user's EEG, each "
+                         "evaluated (zero/cal300) with the same model: none, clip (8 SD), shift (56 ms earlier: the "
+                         "Alljoined latency), recolour (x -> C_lab^1/2 C_user^-1/2 x: channel covariance of 4000 of the "
+                         "user's unlabelled training-image trials mapped onto the lab users' average), and '+' combinations; "
+                         "the first entry also gets the ladder/dump")
     ap.add_argument("--dump-emb", default=None,
                     help="save the held-out user's per-head embeddings (method.dump_embeddings) to DIR/<user>.npz, for "
                          "offline per-user adaptation studies (no pickles)")
@@ -211,12 +266,28 @@ def main() -> int:
     t0 = time.time()
     model = method.train(ctx)
     t_train = time.time() - t0
+    C_lab = gfp_lab = None
+    if "xshift" in args.align:  # lab users' global field power of the mean evoked response (for per-user latency)
+        g = np.random.RandomState(SEED + 32)
+        erps = [x_[torch.from_numpy(g.randint(0, x_.shape[0], 4000)), torch.from_numpy(g.randint(0, x_.shape[1], 4000))]
+                .to(device).float().mean(0) for x_ in eeg.values()]
+        gfp_lab = torch.stack([e.std(0) for e in erps]).mean(0)
+    if "recolour" in args.align:  # lab users' average single-trial channel covariance (time-demeaned), training rows
+        g = np.random.RandomState(SEED + 31)
+        covs = []
+        for s_, x_ in eeg.items():
+            xi = x_[torch.from_numpy(g.randint(0, x_.shape[0], 2000)), torch.from_numpy(g.randint(0, x_.shape[1], 2000))]
+            covs.append(chan_cov(xi.to(device)))
+        C_lab = torch.stack(covs).mean(0)
     del eeg
 
     train_images = eval_images
 
-    def evaluate(name):
+    def evaluate(name, align="none", extras=True):
         held = load_subject(Path(args.heldout_root) if args.heldout_root else root, name)
+        if align != "none":
+            held = align_user(held, align.split("+"), C_lab, eval_images, device, gfp_lab=gfp_lab)
+            print(name, align, "shift", getattr(held, "_shift", None), flush=True)
         if use_nb:  # explain away the known stream neighbours of the held-out user's training-image trials
             held = dataclasses.replace(held, train=method.neighbour_correct(model, held.train, nb_table(name), device))
         data, reps = held.train, held.train.shape[1]
@@ -230,10 +301,14 @@ def main() -> int:
                "neighbours": ("shuffled" if args.neighbours_shuffled else "real") if use_nb else None,
                "extra_users": len((ctx.extra or {}).get("users", {})),
                "train_users": train_subj, "n_train_images": int(len(ctx.images))}
+        model.heldout_name = name  # for methods with per-user resources trained on the other users (e.g. posterior nets)
         test_gal = feats.test_img.to(device)
-        for track, c in (("zero", None), ("cal300", calib)):
+        tracks = [("zero", None, method.adapt), ("cal300", calib, method.adapt)]
+        for vname, fn in getattr(method, "ADAPT_VARIANTS", {}).items():  # paired comparisons on the same model
+            tracks.append((f"cal300_{vname}", calib, fn))
+        for track, c, fn in tracks:
             with torch.enable_grad():
-                pred = method.adapt(model, unlabeled, c, device)
+                pred = fn(model, unlabeled, c, device)
             with torch.no_grad():
                 v1, v5 = [], []
                 for j in range(10):
@@ -250,21 +325,28 @@ def main() -> int:
                           "test_single_top5_descriptive": 100 * np.mean(s5),
                           "test_avg80_top1_descriptive": 100 * a1, "test_avg80_top5_descriptive": 100 * a5}
             print(name, track, json.dumps({k: round(v, 2) for k, v in res[track].items()}), flush=True)
-        if args.dump_emb:
+        if args.dump_emb and extras:
             arrs = method.dump_embeddings(model, held, device)
             d = Path(args.dump_emb); d.mkdir(parents=True, exist_ok=True)
             tmp = d / f"{name}.tmp.npz"
             np.savez(tmp, **arrs)
             os.replace(tmp, d / f"{name}.npz")
-        if args.controls:
+        if args.controls and extras:
             res["controls"] = controls(method, model, held, feats, train_images, val_concepts, unlabeled, calib, device)
-        if args.ladder:
+        if args.ladder and extras:
             res["ladder"] = ladder(method, model, held, feats, train_images, val_concepts, device)
         return res
 
     if args.heldout_root:
         res = {"heldout_root": args.heldout_root, "train_s": round(t_train), "train_users": train_subj,
-               "users": {h: evaluate(h) for h in heldouts}}
+               "align": args.align.split(","), "users": {}}
+        aligns = args.align.split(",")
+        for h in heldouts:
+            res["users"][h] = evaluate(h, aligns[0])
+            res["users"][h]["align"] = {}
+            for a in aligns[1:]:
+                r_ = evaluate(h, a, extras=False)
+                res["users"][h]["align"][a] = {t: r_[t] for t in ("zero", "cal300")}
     else:
         res = evaluate(heldouts[0])
     out_path.parent.mkdir(parents=True, exist_ok=True)

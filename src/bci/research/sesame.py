@@ -31,6 +31,7 @@ FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
 STAGE1_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l20")
 STAGE2_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l31", "vith14_l10", "dinov2g_l16")
 MAIN = "internvit6b_l28"
+POST = dict(on=True, nets="/workspace/data/bci/emb/STACKk-nets", w=1.0)  # posterior hypernetwork ensemble (calibrated tracks)
 CFG = dict(epochs1=50, epochs2=30, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
            aux_w=0.7, mix=True, centre=True, tau0=0.07,
            rand_k=True)  # proposal A: real trials are averages of a random subset of 1-4 stored repetitions (deployment queries: 1-k viewings)
@@ -204,7 +205,7 @@ class Predictor:
         return s
 
 
-def adapt(model, unlabeled, calib, device):
+def adapt(model, unlabeled, calib, device, post=None):
     # label-free recentring (paper App. C diagnostic, allowed in our protocol): the new user's own unlabelled trials
     with torch.no_grad():
         h = torch.cat([model.trunk(x.to(device).float()) for x in unlabeled.split(1000)])
@@ -238,7 +239,57 @@ def adapt(model, unlabeled, calib, device):
         opt.step()
     for p in model.parameters():
         p.requires_grad_(True)
-    return Predictor(model, device, u, A.detach())
+    pred = Predictor(model, device, u, A.detach())
+    if not (POST["on"] if post is None else post):
+        return pred
+    return PostPredictor(pred, posterior_state(model, unlabeled, x, T, device), POST["w"])
+
+
+@torch.no_grad()
+def _emb(model, x, device, bs=1000):
+    """(B, C, T) -> (B, H, D) normalised per-head embeddings of the unadapted trunk, CPU float32."""
+    out = []
+    for i in range(0, x.size(0), bs):
+        h = model.trunk(x[i : i + bs].to(device).float())
+        out.append(torch.stack([F.normalize(model.heads[k](h), dim=1) for k in model.test_heads], 1).float().cpu())
+    return torch.cat(out)
+
+
+@torch.no_grad()
+def posterior_state(model, unlabeled, x_cal, T_cal, device):
+    """Amortised closed-form posterior (bci.research.posterior) from the user's unlabelled and labelled single trials;
+    the hypernetwork was meta-trained on the other users' out-of-sample embeddings (scripts/posterior_adapt.py)."""
+    from bci.research import posterior as P
+    heads = list(model.test_heads)
+    H = len(heads)
+    net = P.Hyper(3 + 2 * H + len(P.REF_LAMS) * H, H)
+    import os, time as _t
+    path = f"{POST['nets']}/{model.heldout_name}.pt"
+    for _ in range(240):  # the nets are meta-trained separately (posterior_adapt.py --save-nets): wait up to 2 h
+        if os.path.exists(path):
+            break
+        _t.sleep(30)
+    net.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
+    U = {"tmean": torch.stack([model.tmean[k] for k in heads]).float().cpu()}
+    E_unl, E_lab = _emb(model, unlabeled, device), _emb(model, x_cal, device)
+    T_lab = torch.stack([T_cal[k] for k in heads], 1).float().cpu()  # (m, H, D) normalised projected targets
+    a, lam, w = net(P.features(U, E_unl, E_lab, T_lab, E_unl.size(0), E_lab.size(0), "k1"))
+    return P.State(U, E_unl, E_lab, T_lab, a, lam, w)
+
+
+class PostPredictor:
+    """Input-calibrated predictor + w x posterior scores on the unadapted embeddings."""
+
+    def __init__(self, pred, state, w=1.0):
+        self.p, self.st, self.w = pred, state, w
+
+    @torch.no_grad()
+    def scores(self, q, gallery):
+        m = self.p.m
+        sim, idx = (F.normalize(gallery, dim=1) @ self.p.C.t()).max(1)
+        Tg = torch.stack([F.normalize(m.img_proj[k](self.p.T[k][idx]), dim=1) for k in m.test_heads], 1).float().cpu()
+        s_post = self.st.scores(_emb(m, q, q.device), Tg).to(q.device)
+        return self.p.scores(q, gallery) + self.w * s_post
 
 
 @torch.no_grad()
@@ -269,3 +320,6 @@ def dump_embeddings(model, held, device, bs=1000):
     tmean = torch.stack([model.tmean[k].half().cpu() for k in heads])
     return {"single": single.numpy(), "avg2": avg2.numpy(), "avgR": avgR.numpy(), "test": test.numpy(),
             "test_avg": test_avg.numpy(), "tgt": tgt.numpy(), "tmean": tmean.numpy(), "heads": np.array(heads)}
+
+
+ADAPT_VARIANTS = {"nopost": lambda model, unlabeled, calib, device: adapt(model, unlabeled, calib, device, post=False)}
