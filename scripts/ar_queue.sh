@@ -35,10 +35,14 @@ while true; do
           [ "$gg" = "$g" ] && { n=$((n + 1)); [ "${hh:-0}" = 1 ] && nh=$((nh + 1)); }
         else rm -f "$f"; fi
       done
+      # other tenants share these GPUs: start only if the GPU has room for a job's peak (MIN_FREE_MIB)
+      free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits -i "$g" 2>/dev/null || echo 0)
+      [ "${free:-0}" -ge "${MIN_FREE_MIB:-36000}" ] || continue
       if [ "$n" -lt "$PER_GPU" ] && [ $((heavy * nh)) -eq 0 ]; then
         AR_ARGS="$args" setsid bash "$REPO/scripts/ar_run.sh" "$dir" "$g" "$tag" < /dev/null > /dev/null 2>&1 9>&- &
         echo "$! $g $heavy" > "$OUT/.running/$tag"
         echo "$(date -u +%FT%TZ) started $tag on gpu $g"
+        sleep 90 9>&-  # let it allocate before the next free-memory check
         break
       fi
     done
