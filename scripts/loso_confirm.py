@@ -93,6 +93,8 @@ def topk(scores: torch.Tensor) -> tuple[float, float]:
 def controls(method, model, held, feats, train_images, val_concepts, unlabeled, calib, device) -> dict:
     """Course-brief controls; both should sit at chance (0.5 Top-1, 2.5 Top-5 for 200-way).
     shuffle: the real predictor, but queries are scored against a permuted gallery order (wrong pairing).
+    label_shuffle (calibrated track): real EEG, but the calibration trials are paired with permuted images; should not
+    beat the zero-label track (calibration gains must come from correct labels).
     no_eeg: every input from the new user (unlabelled pool, calibration trials, queries) replaced by Gaussian noise
     with the user's per-(channel, time) standard deviation; calibration labels kept. Tests whether priors on the
     image side (hubness correction, recentring, target means) alone produce above-chance retrieval."""
@@ -104,10 +106,12 @@ def controls(method, model, held, feats, train_images, val_concepts, unlabeled, 
     perm = torch.randperm(200, generator=g)
     out = {}
     for track, c in (("zero", None), ("cal300", calib)):
-        for name in ("shuffle", "no_eeg"):
+        for name in ("shuffle", "no_eeg") + (("label_shuffle",) if c is not None else ()):
             if name == "no_eeg":
                 u = noise(unlabeled.shape)
                 cc = None if c is None else (noise(c[0].shape), c[1])
+            elif name == "label_shuffle":  # real EEG, calibration trials paired with the wrong images
+                u, cc = unlabeled, (c[0], c[1][torch.randperm(c[1].size(0), generator=g)])
             else:
                 u, cc = unlabeled, c
             with torch.enable_grad():
@@ -116,10 +120,10 @@ def controls(method, model, held, feats, train_images, val_concepts, unlabeled, 
                 v1 = []
                 for j in range(10):
                     idx = torch.from_numpy(val_concepts * 10 + j)
-                    q = data[idx, j % reps].float() if name == "shuffle" else noise((len(idx),) + tuple(sd.shape))
+                    q = noise((len(idx),) + tuple(sd.shape)) if name == "no_eeg" else data[idx, j % reps].float()
                     gal = feats.train_img[idx][perm] if name == "shuffle" else feats.train_img[idx]
                     v1.append(topk(pred.scores(q.to(device), gal.to(device))))
-                q80 = held.test.float().mean(1) if name == "shuffle" else noise((200,) + tuple(sd.shape))
+                q80 = noise((200,) + tuple(sd.shape)) if name == "no_eeg" else held.test.float().mean(1)
                 a1, a5 = topk(pred.scores(q80.to(device), test_gal[perm] if name == "shuffle" else test_gal))
             out[f"{track}_{name}"] = {"val_single_top1": 100 * float(np.mean([v[0] for v in v1])),
                                       "val_single_top5": 100 * float(np.mean([v[1] for v in v1])),
@@ -206,6 +210,10 @@ def main() -> int:
                          "Alljoined latency), recolour (x -> C_lab^1/2 C_user^-1/2 x: channel covariance of 4000 of the "
                          "user's unlabelled training-image trials mapped onto the lab users' average), and '+' combinations; "
                          "the first entry also gets the ladder/dump")
+    ap.add_argument("--save-model", default=None,
+                    help="save the trained model to DIR/<heldout>.pt via method.save_model (weights + per-model statistics)")
+    ap.add_argument("--load-model", default=None,
+                    help="skip training: load DIR/<heldout>.pt via method.load_model (only with the same method code)")
     ap.add_argument("--dump-emb", default=None,
                     help="save the held-out user's per-head embeddings (method.dump_embeddings) to DIR/<user>.npz, for "
                          "offline per-user adaptation studies (no pickles)")
@@ -264,8 +272,17 @@ def main() -> int:
             return nb
         ctx.extra = {**(ctx.extra or {}), "neighbours": {s: nb_table(s) for s in train_subj}}
     t0 = time.time()
-    model = method.train(ctx)
+    model_file = f"{heldouts[0] if not args.heldout_root else 'all-' + Path(args.heldout_root).parent.name}.pt"
+    if args.load_model:
+        model = method.load_model(Path(args.load_model) / model_file, device)
+    else:
+        model = method.train(ctx)
     t_train = time.time() - t0
+    if args.save_model:
+        Path(args.save_model).mkdir(parents=True, exist_ok=True)
+        tmp = Path(args.save_model) / (model_file + ".tmp")
+        method.save_model(model, tmp)
+        os.replace(tmp, Path(args.save_model) / model_file)
     C_lab = gfp_lab = None
     if "xshift" in args.align:  # lab users' global field power of the mean evoked response (for per-user latency)
         g = np.random.RandomState(SEED + 32)

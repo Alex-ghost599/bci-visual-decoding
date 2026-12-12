@@ -199,4 +199,4 @@ def adapt(model, unlabeled: torch.Tensor, calib, device) -> Predictor:
 
 
 # SESAME reimplementation replaces the method (bci/research/sesame.py)
-from bci.research.sesame import ADAPT_VARIANTS, adapt, dump_embeddings, train  # noqa: E402,F401,F811
+from bci.research.sesame import ADAPT_VARIANTS, adapt, dump_embeddings, load_model, save_model, train  # noqa: E402,F401,F811

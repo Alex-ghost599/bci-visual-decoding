@@ -113,6 +113,7 @@ def train(ctx):
     tgt = {k: v[torch.from_numpy(ctx.images)].to(dev) for k, v in tables.items()}
     model = SesameNet(C, T, {k: v.size(1) for k, v in tables.items()}).to(dev)
     model.tables, model.clip_table = tables, None
+    model._C, model._T = C, T
     from pathlib import Path
     from bci.adapt.data import load_features
     model.clip_table = torch.cat([ctx.img_feat.float(), load_features(Path("/workspace/data/bci/things-eeg2-atm/compact")).test_img.float()])
@@ -323,3 +324,29 @@ def dump_embeddings(model, held, device, bs=1000):
 
 
 ADAPT_VARIANTS = {"nopost": lambda model, unlabeled, calib, device: adapt(model, unlabeled, calib, device, post=False)}
+
+
+def save_model(model, path):
+    """Weights + the per-model statistics adaptation needs; feature tables are reloaded from FEAT_DIR on load."""
+    dims = {k: model.img_proj[k].in_features for k in model.img_proj}
+    torch.save({"C": model._C, "T": model._T, "dims": dims,
+                "state_dict": {k: v.cpu() for k, v in model.state_dict().items()},
+                "u": {k: v.cpu() for k, v in model.u.items()}, "tmean": {k: v.cpu() for k, v in model.tmean.items()},
+                "test_heads": list(model.test_heads), "cfg": dict(CFG), "post": dict(POST)}, path)
+
+
+def load_model(path, device):
+    d = torch.load(path, map_location="cpu", weights_only=False)  # our own file (contains a CFG dict)
+    model = SesameNet(d["C"], d["T"], d["dims"])
+    model.load_state_dict(d["state_dict"])
+    model = model.to(device).eval()
+    model._C, model._T = d["C"], d["T"]
+    model.test_heads = tuple(d["test_heads"])
+    model.u = {k: v.to(device) for k, v in d["u"].items()}
+    model.tmean = {k: v.to(device) for k, v in d["tmean"].items()}
+    model.tables = {k: load_table(k) for k in d["dims"]}
+    from pathlib import Path
+    from bci.adapt.data import load_features
+    f = load_features(Path("/workspace/data/bci/things-eeg2-atm/compact"))
+    model.clip_table = torch.cat([f.train_img.float(), f.test_img.float()])
+    return model
