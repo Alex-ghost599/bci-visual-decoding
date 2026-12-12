@@ -302,6 +302,7 @@ def main() -> int:
                "extra_users": len((ctx.extra or {}).get("users", {})),
                "train_users": train_subj, "n_train_images": int(len(ctx.images))}
         model.heldout_name = name  # for methods with per-user resources trained on the other users (e.g. posterior nets)
+        model.heldout_other_dataset = bool(args.heldout_root)  # then such resources come from all training users
         test_gal = feats.test_img.to(device)
         tracks = [("zero", None, method.adapt), ("cal300", calib, method.adapt)]
         for vname, fn in getattr(method, "ADAPT_VARIANTS", {}).items():  # paired comparisons on the same model
@@ -346,7 +347,7 @@ def main() -> int:
             res["users"][h]["align"] = {}
             for a in aligns[1:]:
                 r_ = evaluate(h, a, extras=False)
-                res["users"][h]["align"][a] = {t: r_[t] for t in ("zero", "cal300")}
+                res["users"][h]["align"][a] = {t: v for t, v in r_.items() if t == "zero" or t.startswith("cal300")}
     else:
         res = evaluate(heldouts[0])
     out_path.parent.mkdir(parents=True, exist_ok=True)

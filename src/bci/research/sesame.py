@@ -264,7 +264,7 @@ def posterior_state(model, unlabeled, x_cal, T_cal, device):
     H = len(heads)
     net = P.Hyper(3 + 2 * H + len(P.REF_LAMS) * H, H)
     import os, time as _t
-    path = f"{POST['nets']}/{model.heldout_name}.pt"
+    path = f"{POST['nets']}/{'all' if getattr(model, 'heldout_other_dataset', False) else model.heldout_name}.pt"
     for _ in range(240):  # the nets are meta-trained separately (posterior_adapt.py --save-nets): wait up to 2 h
         if os.path.exists(path):
             break
