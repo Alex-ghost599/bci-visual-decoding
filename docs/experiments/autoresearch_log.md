@@ -786,3 +786,23 @@ Ladder (clip + shift, n = 1000), m = 0 / 300 / 1000: val single 1.32 / 1.29 / 1.
 Verdict: on a new device, input calibration does nothing while the lab-trained posterior still adds a little (+0.1
 single, +2.1 at 80 viewings, CIs above 0). Best lab-only result on the consumer headset: 1.4-1.5 single trial,
 10-11% at 80 viewings (chance 0.5), without any training data from the device. The 56 ms shift remains the main lever.
+
+## S-users on STACK-kP (LOSO-lite, f = 1, same user subsets as the STACKc2 study), 2026-12-12
+Val single Top-1 by number of training users U (U = 9: the 10-fold runs' folds 01/03/05/07), slope per doubling of
+users (bootstrap 95% CI over held-out users):
+
+| model / track | U = 2 | 4 | 6 | 9 | per doubling |
+|---|---|---|---|---|---|
+| STACKc2 zero | 4.14 | 5.56 | 6.65 | 8.15 | +1.82 [1.27, 2.32] |
+| STACKc2 cal300 | 4.96 | 6.69 | 8.36 | 9.04 | +1.95 [1.50, 2.23] |
+| STACK-kP zero | 4.04 | 6.64 | 7.37 | 8.47 | +2.02 [1.33, 2.62] |
+| STACK-kP cal (plain) | 5.39 | 7.75 | 8.82 | 10.11 | +2.16 [1.85, 2.47] |
+| STACK-kP cal + posterior | 6.56 | 8.65 | 9.90 | 10.77 | +1.97 [1.43, 2.52] |
+
+80-viewing average: +13.4 [10.6, 15.6] per doubling (zero), +12.7 (cal + posterior).
+Posterior gain by U: +1.17 / +0.90 / +1.07 / +0.66, trend -0.19 [-0.48, 0.12] per doubling: flat, already present
+with 2 training users (its hypernetworks were meta-trained on 9-user models' dumps).
+Verdict: the user-scaling law holds on the new best model (~+2 points single trial per doubling of in-protocol users,
+no saturation visible at 9). The posterior's gain does not depend on the number of training users. Forecast (log-
+linear extrapolation, not a measurement; noise ceiling ~20% single trial): 18 users ~12.8, 36 users ~14.7 single trial
+with 300 labels.
