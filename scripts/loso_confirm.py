@@ -303,9 +303,12 @@ def main() -> int:
                "train_users": train_subj, "n_train_images": int(len(ctx.images))}
         model.heldout_name = name  # for methods with per-user resources trained on the other users (e.g. posterior nets)
         test_gal = feats.test_img.to(device)
-        for track, c in (("zero", None), ("cal300", calib)):
+        tracks = [("zero", None, method.adapt), ("cal300", calib, method.adapt)]
+        for vname, fn in getattr(method, "ADAPT_VARIANTS", {}).items():  # paired comparisons on the same model
+            tracks.append((f"cal300_{vname}", calib, fn))
+        for track, c, fn in tracks:
             with torch.enable_grad():
-                pred = method.adapt(model, unlabeled, c, device)
+                pred = fn(model, unlabeled, c, device)
             with torch.no_grad():
                 v1, v5 = [], []
                 for j in range(10):
