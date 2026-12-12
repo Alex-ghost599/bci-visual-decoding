@@ -739,3 +739,13 @@ cleaner supplied data (2-4 viewing averages) raises its gain from +1.0 to +1.4. 
 Shift estimated label-free per user (evoked GFP matched to the lab users'): mostly 12 samples (48 ms; range 32-120 ms,
 one at the 120 ms bound). Vs the fixed 56 ms shift: single trial -0.04 [-0.28, 0.18] (zero) / +0.02 (cal300); 80
 viewings +1.6 [-0.7, 4.1] / +2.0 [-0.4, 4.8]. Neutral: the fixed population shift captures it.
+
+### Head-weight ablation and the pre-registered decision for the posterior hypernetwork (2026-12-12)
+Equal head weights (hypernetwork sets only recentring and ridge strengths): m = 300 single +0.76 (vs +0.97 with
+weights; weights add +0.20 [0.03, 0.36], 8/10); m = 100 -0.01 (weights add +0.28); m = 1000 +1.75 (+0.19). With 2-4
+viewing averages the weights add nothing (+0.01 to +0.10). Most of the gain is the per-user, per-head posterior
+strengths.
+Decision rule, fixed before the run: STACK-kP (input calibration + amortised posterior, 10-fold LOSO, paired with plain
+calibration on the same model, track cal300_nopost) is kept if cal300 - cal300_nopost > +0.2 val single, confirmed
+by a replicate (two-run mean). Otherwise the hypernetwork conclusion is: amortised posterior tuning beats per-user or
+pooled tuning in embedding space, but adds nothing to the best model's calibration. Either way, no further variants.
