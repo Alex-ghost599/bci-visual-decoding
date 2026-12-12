@@ -158,6 +158,10 @@ def main() -> int:
 
     if args.save_nets:
         d = Path(args.save_nets); d.mkdir(parents=True, exist_ok=True)
+        if not (d / "all.pt").exists():  # for users of another dataset/headset: meta-trained on every dumped user
+            net = meta_train(list(users.values()), train_images, args.meta_steps, SEED, log, args.equal_weights)
+            torch.save(net.state_dict(), d / "all.tmp.pt"); os.replace(d / "all.tmp.pt", d / "all.pt")
+            log("all-users hypernetwork saved")
         for s in names:
             if (d / f"{s}.pt").exists():
                 continue
