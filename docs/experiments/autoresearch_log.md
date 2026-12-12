@@ -749,3 +749,14 @@ Decision rule, fixed before the run: STACK-kP (input calibration + amortised pos
 calibration on the same model, track cal300_nopost) is kept if cal300 - cal300_nopost > +0.2 val single, confirmed
 by a replicate (two-run mean). Otherwise the hypernetwork conclusion is: amortised posterior tuning beats per-user or
 pooled tuning in embedding space, but adds nothing to the best model's calibration. Either way, no further variants.
+
+### STACK-kP result (10-fold LOSO, paired on the same models), 2026-12-12
+cal300 (input calibration + amortised posterior) vs cal300_nopost (plain STACK-k calibration), val single:
+11.40 vs 10.58, **+0.81 [0.38, 1.30], 8/10** (per user: +0.50 +0.85 -0.05 +0.90 +0.15 +1.50 +2.05 +0.35 0.00 +1.90).
+Test single +0.57 [0.21, 0.88] 9/10; test 80-viewing -0.05 [-1.8, 1.7] (no gain at 80 viewings). Zero-label 9.39
+(the posterior needs labels; STACK-k run: 9.59).
+Ladder (val single, STACK-kP / STACK-k from its own 10-fold run, unpaired), n = 1000 unlabelled:
+m = 0 9.33 / 9.44, m = 30 10.21 / 9.47, m = 100 11.11 / 10.10, m = 300 11.60 / 10.69, m = 1000 12.22 / 11.21;
+test 5 viewings m = 300 27.3 / 26.1, m = 1000 29.3 / 26.9. The ensemble also helps at 30 labels (+0.7), where the
+posterior alone did not.
+Pre-registered rule: first run passes (+0.81 > +0.2); replicate (loso-STACKkP-rep) queued before keeping.
