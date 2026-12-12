@@ -19,6 +19,7 @@ Not implemented (v1): concept-level loss (-2.8 in the paper's ablation), scalp r
 from __future__ import annotations
 
 import math
+import os
 import time
 
 import numpy as np
@@ -31,7 +32,8 @@ FEAT_DIR = "/workspace/data/bci/things-eeg2-atm/features"
 STAGE1_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l20")
 STAGE2_HEADS = ("internvit6b_l28", "bigg14_l27", "internvit6b_l31", "vith14_l10", "dinov2g_l16")
 MAIN = "internvit6b_l28"
-POST = dict(on=True, nets="/workspace/data/bci/emb/STACKk-nets", w=1.0)  # posterior hypernetwork ensemble (calibrated tracks)
+POST = dict(on=os.environ.get("BCI_POST", "1") != "0",
+            nets=os.environ.get("BCI_POST_NETS", "/workspace/data/bci/emb/STACKk-nets"), w=1.0)  # posterior hypernetwork ensemble (calibrated tracks)
 CFG = dict(epochs1=50, epochs2=30, img1=113, img2=56, n_syn=6, lr=3e-4, wd=1e-4, lr_end=1e-6, new_head_lr=3.0,
            aux_w=0.7, mix=True, centre=True, tau0=0.07,
            rand_k=True)  # proposal A: real trials are averages of a random subset of 1-4 stored repetitions (deployment queries: 1-k viewings)

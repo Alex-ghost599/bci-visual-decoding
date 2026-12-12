@@ -210,6 +210,9 @@ def main() -> int:
                          "Alljoined latency), recolour (x -> C_lab^1/2 C_user^-1/2 x: channel covariance of 4000 of the "
                          "user's unlabelled training-image trials mapped onto the lab users' average), and '+' combinations; "
                          "the first entry also gets the ladder/dump")
+    ap.add_argument("--train-seed", type=int, default=0,
+                    help="offset added to the training seed (model initialisation, batches, augmentation); evaluation "
+                         "draws (unlabelled/calibration pools, controls) are unchanged. Replicates must set it.")
     ap.add_argument("--save-model", default=None,
                     help="save the trained model to DIR/<heldout>.pt via method.save_model (weights + per-model statistics)")
     ap.add_argument("--load-model", default=None,
@@ -253,7 +256,8 @@ def main() -> int:
     if ch_idx is not None:
         eeg = {s: x[:, :, ch_idx].contiguous() for s, x in eeg.items()}
     ctx = method.TrainContext(subjects=train_subj, eeg=eeg, images=train_images, img_feat=feats.train_img,
-                              txt_feat=feats.train_txt, steps=args.steps, device=device, seed=SEED)
+                              txt_feat=feats.train_txt, steps=args.steps, device=device,
+                              seed=SEED + args.train_seed)
     if args.extra_root:
         users = {}
         for d in sorted(Path(args.extra_root).glob("sub-*")):
@@ -314,7 +318,7 @@ def main() -> int:
         cal_img = rng.choice(train_images, size=N_CALIB, replace=False)
         calib = (data[torch.from_numpy(cal_img), torch.from_numpy(rng.randint(0, reps, N_CALIB))].float(),
                  feats.train_img[torch.from_numpy(cal_img)])
-        res = {"heldout": name, "train_s": round(t_train), "steps": args.steps,
+        res = {"heldout": name, "train_s": round(t_train), "steps": args.steps, "train_seed": SEED + args.train_seed,
                "neighbours": ("shuffled" if args.neighbours_shuffled else "real") if use_nb else None,
                "extra_users": len((ctx.extra or {}).get("users", {})),
                "train_users": train_subj, "n_train_images": int(len(ctx.images))}
