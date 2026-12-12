@@ -815,3 +815,11 @@ run-to-run differences of 0.05-0.8 points). Those replicates show robustness to 
 variance may be larger. The paired posterior gain (+0.85, on/off on the same model) is unaffected. Fix: `--train-seed`
 (commit 63130c1); the final STACK-kP run (loso-STACKkP-final: controls, ladder, saved models) uses seed offset 2, so
 the reported STACK-kP numbers pool two seeds (0, run twice; 2).
+
+## Final STACK-kP run (seed offset 2, controls, ladder, saved models), 2026-12-12
+New seed: zero 9.54, cal300 11.37, cal300 without posterior 10.69; posterior gain +0.68, 9/10 (seed 0 runs: +0.81,
++0.88). Pooled over the three runs: zero 9.45 ± 2.52, cal300 11.40 ± 2.75 val single; test single 8.02 / 9.51;
+posterior on vs off +0.79 [0.46, 1.15], 10/10. Controls at chance (pairing shuffle 0.55-0.57, no-EEG 0.40-0.46;
+training shuffle 0.29-0.32); shuffled calibration labels 4.88 ± 1.50, below the zero-label 9.54 (the calibration
+gains need correct labels). Models: /workspace/data/bci/models/STACKkP/sub-XX.pt (25 MB each). Tables and figures:
+docs/experiments/final_results.md.

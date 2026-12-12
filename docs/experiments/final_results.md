@@ -15,7 +15,7 @@ THINGS-EEG2 test images, reported, never used for selection. Unit: held-out user
 | R3 | 1 | 7.55 ± 2.05 | 22.75 ± 4.87 | 9.68 ± 2.34 | 26.86 ± 4.59 | 6.53 ± 1.35 | 7.79 ± 1.63 | 25.35 ± 7.86 | 34.00 ± 8.01 | 24 |
 | STACKc2 | 1 | 8.76 ± 2.64 | 25.13 ± 5.14 | 9.72 ± 2.54 | 27.60 ± 4.93 | 7.31 ± 1.53 | 8.12 ± 1.86 | 45.25 ± 6.52 | 49.35 ± 6.15 | 33 |
 | STACK-k | 1 | 9.59 ± 2.72 | 27.47 ± 5.15 | 10.49 ± 2.61 | 29.92 ± 4.95 | 8.10 ± 1.84 | 9.03 ± 2.10 | 44.75 ± 5.83 | 50.55 ± 5.19 | 38 |
-| STACK-kP (final) | 2 | 9.40 ± 2.55 | 27.47 ± 5.03 | 11.41 ± 2.85 | 31.44 ± 5.09 | 8.02 ± 1.78 | 9.48 ± 2.02 | 45.25 ± 5.30 | 50.42 ± 5.02 | 33 |
+| STACK-kP (final) | 3 | 9.45 ± 2.52 | 27.55 ± 5.01 | 11.40 ± 2.75 | 31.63 ± 5.02 | 8.02 ± 1.79 | 9.51 ± 2.03 | 45.00 ± 5.41 | 50.67 ± 4.71 | 32 |
 
 - **ATM-S (subject-agnostic)**: near-ATM-S baseline, masked reconstruction, input-adapter calibration.
 - **R3**: ATM-S + multi-head targets + context hypernetwork proposal (previous best family).
@@ -28,33 +28,43 @@ THINGS-EEG2 test images, reported, never used for selection. Unit: held-out user
 
 | comparison (val single Top-1) | A | B | A - B | users up |
 |---|---|---|---|---|
-| STACK-kP vs ATM-S (subject-agnostic), zero | 9.40 | 4.18 | +5.21 [4.09, 6.53] | 10/10 |
-| STACK-kP vs R3, zero | 9.40 | 7.55 | +1.84 [1.32, 2.34] | 10/10 |
-| STACK-kP vs STACK-k, zero | 9.40 | 9.59 | -0.20 [-0.45, 0.05] | 3/10 |
-| STACK-kP vs ATM-S (subject-agnostic), cal300 | 11.41 | 4.58 | +6.83 [5.66, 8.14] | 10/10 |
-| STACK-kP vs R3, cal300 | 11.41 | 9.68 | +1.73 [1.16, 2.25] | 9/10 |
-| STACK-kP vs STACK-k, cal300 | 11.41 | 10.49 | +0.92 [0.58, 1.29] | 10/10 |
-| posterior on vs off, same models, cal300 | 11.41 | 10.56 | +0.85 [0.48, 1.26] | 10/10 |
-| posterior on vs off, cal300, test single | 9.48 | 8.94 | +0.54 [0.27, 0.79] | 9/10 |
+| STACK-kP vs ATM-S (subject-agnostic), zero | 9.45 | 4.18 | +5.26 [4.15, 6.59] | 10/10 |
+| STACK-kP vs R3, zero | 9.45 | 7.55 | +1.89 [1.38, 2.35] | 10/10 |
+| STACK-kP vs STACK-k, zero | 9.45 | 9.59 | -0.15 [-0.38, 0.09] | 4/10 |
+| STACK-kP vs ATM-S (subject-agnostic), cal300 | 11.40 | 4.58 | +6.82 [5.70, 8.06] | 10/10 |
+| STACK-kP vs R3, cal300 | 11.40 | 9.68 | +1.72 [1.22, 2.19] | 10/10 |
+| STACK-kP vs STACK-k, cal300 | 11.40 | 10.49 | +0.91 [0.61, 1.24] | 10/10 |
+| posterior on vs off, same models, cal300 | 11.40 | 10.61 | +0.79 [0.46, 1.15] | 10/10 |
+| posterior on vs off, cal300, test single | 9.51 | 8.96 | +0.55 [0.33, 0.76] | 9/10 |
 
 ## 3. Per user, STACK-kP (val single Top-1; test single Top-1; test 80-view Top-1)
 
 | user | zero | cal300 | cal300 without posterior | test zero | test cal300 | 80-view zero | 80-view cal300 |
 |---|---|---|---|---|---|---|---|
-| sub-01 | 8.92 | 10.57 | 10.30 | 7.71 | 8.62 | 53.0 | 57.5 |
-| sub-02 | 9.05 | 10.05 | 9.25 | 8.52 | 9.26 | 45.0 | 46.7 |
-| sub-03 | 8.60 | 11.77 | 11.35 | 9.17 | 11.42 | 45.3 | 53.0 |
-| sub-04 | 8.12 | 9.60 | 8.60 | 6.71 | 7.59 | 38.5 | 47.7 |
-| sub-05 | 5.47 | 7.87 | 7.75 | 5.76 | 8.01 | 45.2 | 48.7 |
-| sub-06 | 10.57 | 12.50 | 11.22 | 9.57 | 10.82 | 48.2 | 51.0 |
-| sub-07 | 11.07 | 12.52 | 10.70 | 8.29 | 9.76 | 40.2 | 47.5 |
-| sub-08 | 10.42 | 13.60 | 13.05 | 8.07 | 10.95 | 37.2 | 41.2 |
-| sub-09 | 6.55 | 7.75 | 7.57 | 5.00 | 5.55 | 45.7 | 51.5 |
-| sub-10 | 15.20 | 17.90 | 15.85 | 11.41 | 12.82 | 54.0 | 59.2 |
+| sub-01 | 9.17 | 10.53 | 10.30 | 7.71 | 8.57 | 53.5 | 58.0 |
+| sub-02 | 9.00 | 9.92 | 9.20 | 8.49 | 9.28 | 45.5 | 47.3 |
+| sub-03 | 8.97 | 11.98 | 11.77 | 9.16 | 11.41 | 44.3 | 52.8 |
+| sub-04 | 8.18 | 9.72 | 8.50 | 6.67 | 7.64 | 38.0 | 47.7 |
+| sub-05 | 5.67 | 7.85 | 7.72 | 5.71 | 8.07 | 44.7 | 49.3 |
+| sub-06 | 10.52 | 12.60 | 11.40 | 9.77 | 10.96 | 48.5 | 51.3 |
+| sub-07 | 10.80 | 12.42 | 10.53 | 8.37 | 9.82 | 41.8 | 49.5 |
+| sub-08 | 10.37 | 13.40 | 12.75 | 7.96 | 10.92 | 36.0 | 42.2 |
+| sub-09 | 6.48 | 7.97 | 7.67 | 5.01 | 5.58 | 44.5 | 49.7 |
+| sub-10 | 15.32 | 17.63 | 16.25 | 11.36 | 12.89 | 53.2 | 58.8 |
 
 ## 4. Controls (course brief), STACK-kP
 
-Pending (run `loso-STACKkP-final` with `--controls`).
+From the runs with controls (10 folds). All should sit at chance (0.5 / 2.5), except label_shuffle,
+which should not beat the zero-label track.
+
+| control | val single Top-1 | val single Top-5 | test 80-view Top-1 |
+|---|---|---|---|
+| cal300_label_shuffle | 4.88 ± 1.50 | 16.46 ± 3.14 | 30.50 ± 7.09 |
+| cal300_no_eeg | 0.46 ± 0.07 | 2.45 ± 0.24 | 0.20 ± 0.24 |
+| cal300_shuffle | 0.55 ± 0.20 | 2.61 ± 0.27 | 0.30 ± 0.33 |
+| zero_no_eeg | 0.40 ± 0.12 | 2.53 ± 0.25 | 0.30 ± 0.33 |
+| zero_shuffle | 0.57 ± 0.15 | 2.59 ± 0.27 | 0.30 ± 0.24 |
+| (reference: zero-label, same runs) | 9.54 ± 2.49 | | |
 
 Training-pairing shuffle (`--shuffle-train`, EEG-image pairs consistently mismatched during training, 4 held-out users): zero 0.32 ± 0.09, cal300 0.29 ± 0.07.
 
@@ -62,18 +72,18 @@ Training-pairing shuffle (`--shuffle-train`, EEG-image pairs consistently mismat
 
 | n \ m | 0 | 30 | 100 | 300 | 1000 |
 |---|---|---|---|---|---|
-| 50 | 9.73 | 10.01 | 10.70 | 11.30 | 12.18 |
-| 200 | 9.49 | 10.01 | 10.28 | 11.27 | 11.90 |
-| 1000 | 9.33 | 10.21 | 11.11 | 11.60 | 12.22 |
-| 4000 | 9.57 | 9.95 | 10.65 | 11.33 | 12.55 |
+| 50 | 9.52 | 9.96 | 10.53 | 11.42 | 12.21 |
+| 200 | 9.60 | 9.87 | 10.41 | 11.37 | 11.90 |
+| 1000 | 9.42 | 10.22 | 11.04 | 11.73 | 12.24 |
+| 4000 | 9.44 | 9.85 | 10.72 | 11.41 | 12.45 |
 
 Query = average of k viewings (test images; n = 1000; one viewing = 0.2 s of passive viewing):
 
 | labels m | k = 1 | k = 2 | k = 3 | k = 5 | k = 10 | k = 20 | k = 80 |
 |---|---|---|---|---|---|---|---|
-| 0 | 7.9 | 13.1 | 17.1 | 23.1 | 31.0 | 37.8 | 45.4 |
-| 300 | 9.5 | 15.7 | 20.6 | 27.3 | 35.9 | 43.3 | 50.4 |
-| 1000 | 10.2 | 17.0 | 22.0 | 29.3 | 38.4 | 45.6 | 51.7 |
+| 0 | 7.9 | 13.1 | 17.2 | 23.0 | 31.1 | 37.6 | 44.8 |
+| 300 | 9.5 | 15.8 | 20.6 | 27.3 | 36.1 | 43.4 | 50.9 |
+| 1000 | 10.2 | 17.1 | 22.1 | 29.3 | 38.4 | 45.3 | 52.0 |
 
 ## 6. Training users U (4 held-out users, same subsets per fold; val single Top-1)
 
