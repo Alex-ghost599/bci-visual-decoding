@@ -38,6 +38,15 @@
 !/configs/experiments/*.json
 !/configs/experiments/.gitkeep
 
+# Course report source (LaTeX, figure and style scripts, figures) and the figures linked from the docs.
+!/report/
+!/report/*.tex
+!/report/*.py
+!/report/figures/
+!/report/figures/*.pdf
+!/report/figures/*.png
+!/docs/figures/*.png
+
 # Keep project agent instructions local, even if more Markdown is allowed later.
 /AGENTS.md
 
