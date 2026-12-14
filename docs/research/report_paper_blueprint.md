@@ -2,6 +2,8 @@
 
 Branch `research/new-brain-adaptation` (Direction 2: a new user, single trials). Written 2026-12-14.
 
+**Scope (2026-12-14, from the user).** The course is AI for BCI, not neuroscience. The report and the paper are ML- and math-led. They characterise the data *quantitatively* (signal-to-noise ratio, ceilings, variance components, recording structure, device shift) and leave out physiology: no sections on EEG generators, ERP components or volume conduction, and physiology is cited in at most one sentence, where it backs a number. Sections 1.2 A, 3 (S3-S4), 6 (T1-5, T1-9), 7 and 8 have been rescoped to this.
+
 **Fact-check status (2026-12-14).** Two independent fact-checkers checked the data headers on disk, the repo and the primary sources (Gifford et al. 2022, PMC9771828; Alljoined-1.6M, arXiv 2508.18571). Their corrections are applied in this file. Items still open are marked **(verify)** and listed in §9.
 
 **How this was made.** Five reviews of `report/main.tex` and `report/slides.tex` (a neuroscience examiner, an ML reviewer, an evidence inventory, a data and device study, a literature map) and three competing outline proposals. Their findings were merged here and the main line references were rechecked against `report/main.tex`.
@@ -30,8 +32,8 @@ Model names. The report calls its models M0 to M4. This document keeps those lab
 1. **The work is stronger than the write-up. The report would pass well, at about 72-80/100.**
    - The examiner's breakdown: reproduction 32-35/40, design and analysis 20-23/30, report and defence 12-14/20, reliable improvement 7-9/10.
    - The controls, paired bootstrap tests and 10/10 user counts are real strengths.
-2. **It says almost nothing about the brain, the device or the recording.**
-   - There is no section on the signal or the paradigm, and no related work.
+2. **It says almost nothing about the data it fits, and it has no formal problem statement.**
+   - There is no description of the recording structure or the release's preprocessing, no related work, and the task is never defined formally (what is adapted per user, from what data, at what cost).
    - The report has one figure (`main.tex:307`).
    - Nowhere does it say that each user was recorded in 4 sessions over 2 days.
    - It does not say that the released EEG was whitened per session using that session's test trials.
@@ -57,9 +59,9 @@ Model names. The report calls its models M0 to M4. This document keeps those lab
 **What to do**
 
 1. **Adopt one spine for both documents: a deployment ladder with predictions taken from the data (§3).**
-   - Define the deployment setting.
-   - Describe the device, the paradigm and the signal.
-   - Derive the obstacles and write down numbered predictions.
+   - Define the deployment setting formally: users as samples, a shared encoder, per-user adaptation from (n, m) trials, the target Acc(n, m, k; U) and its cost.
+   - Characterise the data with small statistical models: signal-to-noise ratio, averaging, user / day / session variance components, device shift.
+   - Derive the obstacles from those models and write down numbered predictions.
    - Relax one assumption at a time (unlabeled data, labels, viewings, another day, another device, more training users), price each step in minutes of the user's time, and check each prediction.
    - STACK-kP is the measuring instrument, not the headline.
 2. **Do the zero-compute work first (tier T0, §6).**
@@ -67,7 +69,7 @@ Model names. The report calls its models M0 to M4. This document keeps those lab
    - Add the disclosures.
    - Add a glossary table.
    - Report the unreported results already on disk: ridge baselines for the posterior, the ranking flip, the noise ceiling, signal-to-noise ratio, overlap, latency, and the 3 users never used for selection.
-3. **Add a "Signal, paradigm and what the data predict" section with 3-4 figures**: recording timeline, variance budget and time course, viewing curve against a noise model, per-user ceiling against accuracy. Most of these already exist on disk.
+3. **Add a formal problem statement (S3.0) and a quantified data section, "The data, quantified, and what it predicts" (S4), with 3-4 figures**: recording timeline, variance budget and time course, viewing curve against a noise model, per-user ceiling against accuracy. Most of these already exist on disk.
 4. **Run the cheap experiments that answer the user-facing questions (tier T1, no training).**
    - Calibrate on one day and decode on another, using the saved models.
    - No-recentering and component ablations.
@@ -105,19 +107,19 @@ Model names. The report calls its models M0 to M4. This document keeps those lab
 
 ### 1.2 Weaknesses and fixes
 
-#### A. Neuroscience and BCI content (largest gap for this course)
+#### A. Data characterisation and formalisation (largest gap)
 
 | Problem | Where | Fix |
 |---|---|---|
-| No account of what EEG measures, and why single trials and cross-user transfer are hard | absent | Add new §3 and §4 of the skeleton: summed postsynaptic currents, volume conduction, microvolt signal in tens-of-microvolt background; folding, conductivity, cap placement and latency as the causes of user differences. |
-| Device, montage, participants and paradigm in 5 lines | `main.tex:80-85` | Device: actiCHamp with a 64-channel EASYCAP, 63 channels stored, 1000 Hz, online reference Fz, 0.1-100 Hz. Participants: 8 F / 2 M, aged 24-34. Paradigm: 5 Hz RSVP, 100 ms on / 100 ms off, 20-image sequences, catch-target task (90 targets per session), test run first in every session. |
-| No recording schedule | absent | 4 sessions = 2 per day on 2 days, 1-4 days apart; sub-02's ses-01 is dated 7 days after the others (verify). Each training image is seen 2× on day 1 and 2× on day 2. Test images: 20× per session. Source: `/workspace/data/bci/things-eeg2-raw/bids/sub-*/ses-*/*_scans.tsv`. |
-| The release whitening (MVNN) is fitted per session on the whole session, test trials included. Never stated. It conflicts with the brief's "preprocessing fitted on train only". | `main.tex:85`; explanation buried at `:403-406` | Disclose it in the data section. Quantify with the R0 pilot (`docs/experiments/realism_gap_sub01.md`): causal preprocessing without whitening loses 8.7 validation points; whitening fitted on training trials recovers all but 1.6. |
-| Overlapping responses at 200 ms SOA not discussed | absent | Each 1-s epoch contains 5 image onsets. The lag × time R² table (AR log:575-597) shows previous images explain as much image-specific variance as the shown image at 0-300 ms, but all of it is tiny compared with the noise. |
-| ERP time course and channel location not used | absent; the "intermediate features" lesson is asserted at `:259-260` and `:455-456` | Information starts at about 60-80 ms and peaks at 100-200 ms. Low-level features beat CLIP at 40-120 ms; CLIP wins after 160 ms. Within-user, 17 parieto-occipital channels keep 97% of Top-1. Add a time-resolved, topographic panel. It also answers the question of eye-movement contributions (Fp1/Fp2 are included; the release removes no artefacts). |
-| Single-trial signal and noise ceiling not reported | absent | About 0.37% of single-trial variance is image-specific (signal-to-noise ratio about 1/270, AR log:151-156). Per-user within-user template ceiling: 7.4-36.8%, mean 20.1 (AR log:262-269). |
-| Classical BCI calibration and alignment literature not cited | no related work | Lotte 2015; Jayaram 2016; Wu 2022; He & Wu (Euclidean alignment); Zanini 2018; Rodrigues 2019 (Riemannian Procrustes analysis); Shenoy 2006; Kindermans 2014; RSVP triage (Gerson 2006). Full list in the literature review. |
-| No application frame | absent; ITR slide | Decoding which flashed image a person saw is perception decoding. The natural application is RSVP image triage, not communication. Drop ITR, or reframe it as decision rate. |
+| No formal problem statement | `main.tex:37-49`, `:116-199` | Add S3.0: users as samples from a population, a shared encoder, a per-user adaptation operator fed by (n unlabeled, m labeled) trials, an inductive constraint, and the target $\mathrm{Acc}(n,m,k;U)$ with its cost. The ladder is then the set of finite differences of Acc along each argument. |
+| Recording facts in 5 lines | `main.tex:80-85` | One compact paragraph or table: actiCHamp, 63 channels, 1000 Hz → release at 250 Hz, 0-1 s; 5 Hz RSVP in 20-image sequences; catch-target task; 10 users. Don't describe the physiology. |
+| No recording schedule: the nested design user ⊃ day ⊃ session ⊃ run is never stated | absent | 4 sessions = 2 per day on 2 days, 1-4 days apart (sub-02's ses-01 is dated 7 days after the others, verify). Each training image is seen 2× on day 1 and 2× on day 2; test images 20× per session. Source: `/workspace/data/bci/things-eeg2-raw/bids/sub-*/ses-*/*_scans.tsv`. The design decides which shifts can be measured (S4, O4). |
+| The release whitening (MVNN) is fitted per session on the whole session, test trials included. Never stated; it conflicts with the brief's "preprocessing fitted on train only". | `main.tex:85`; explanation buried at `:403-406` | Disclose it in the data section and quantify it with the R0 pilot (`docs/experiments/realism_gap_sub01.md`): causal preprocessing without whitening loses 8.7 validation points; whitening fitted on training trials recovers all but 1.6. |
+| Single-trial signal and noise ceiling not reported | absent | About 0.37% of single-trial variance is image-specific (signal-to-noise ratio about 1/270, AR log:151-156). Per-user template ceiling 7.4-36.8%, mean 20.1 (AR log:262-269). These two numbers bound everything else, and they belong in the main text with a variance-decomposition model (S4, O1). |
+| Overlap between neighbouring images not quantified | absent | Model each epoch as a linear superposition of the shown image's response and its neighbours'. Neighbours carry 0.22% of the variance (AR log:575-597): too little to matter, which explains the STACK-B null. |
+| Where and when the information sits is asserted, not measured | `:259-260`, `:455-456` | Time-resolved decodability (20-ms bins) and channel occlusion on the saved models, as data statistics. This also checks for an eye-movement shortcut (Fp1/Fp2 are included and the release removes no artefacts). No ERP-component discussion. |
+| Transfer-learning baselines from the BCI literature missing | no related work | Euclidean alignment (He & Wu 2019), Riemannian recentering (Zanini 2018), Riemannian Procrustes analysis (Rodrigues 2019), and the surveys of Lotte 2015 and Wu 2022: cited as ML baselines and as the recenter / stretch / rotate frame (S5). |
+| No application frame | absent; ITR slide | One sentence: RSVP image triage, not communication. Drop ITR or reframe it as decision rate. |
 
 #### B. Measurement definitions
 
@@ -353,7 +355,7 @@ From these properties we predict the obstacles. We then measure a ladder of user
 
 ### S2. Background and related work (course 0.3, merged into S1 if short / paper 0.8), status N
 
-**Claim.** The obstacles are known in BCI and neuroscience, but no one has quantified them for new-user single-trial visual retrieval.
+**Claim.** The obstacles are known in BCI transfer learning, but no one has quantified them for new-user single-trial visual retrieval.
 
 Four paragraphs, from the literature review:
 1. **THINGS decoding:** NICE, ATM, UBP, Shallow Alignment / SAMGA.
@@ -361,9 +363,24 @@ Four paragraphs, from the literature review:
 3. **Calibration reduction and alignment:** Euclidean alignment, Riemannian recentering, Riemannian Procrustes analysis, Shenoy, Kindermans. Meta-learned closed-form solvers: R2-D2, Franceschi, HyperNetworks.
 4. **Scaling:** Banville 2025 found "little gain from more subjects" for seen subjects. That contrasts with our new-user setting.
 
-The neuroscience citations (Thorpe, Carlson, Cichy, Grootswagers 2019, Kaneshiro, Haxby) go into S4.
+No neuroscience paragraph. At most one citation backs the timing statistics in S4 (e.g. Grootswagers 2019 for RSVP decoding).
 
-### S3. Data and what is measured (1.0 / 1.0), status R + N
+### S3. Problem, data and what is measured (1.3 / 1.4), status R + N
+
+**S3.0 Formal setting** (status N, about 0.4 page). This is the math spine the rest of the document refers to.
+- **Users** $u \sim \mathcal{U}$. User $u$ produces trials $x \in \mathbb{R}^{C\times T}$ for image $i$ with distribution $p_u(x \mid i)$. A query averages $k$ trials: $\bar x_k(i) = \frac1k\sum_{r=1}^k x^{(r)}(i)$.
+- **Shared encoder** $f_\theta$ with heads $e_h(x) \in S^{d-1}$, trained on $U$ users, against frozen image targets $t_h(i)$.
+- **Per-user adaptation** $\phi_u = \mathcal{A}_\psi(D_u^{\text{unl}}, D_u^{\text{lab}})$, with $D_u^{\text{unl}} = \{x_j\}_{j\le n}$ and $D_u^{\text{lab}} = \{(x_j, i_j)\}_{j\le m}$, both drawn from concepts disjoint from the gallery (the **inductive constraint**). Here $\psi$ is meta-learned across users: the hypernetwork.
+- **Score** $s_u(x,i) = \sum_h w_h \cos\big(g_{\phi_u,h}(e_h(x)),\, t_h(i)\big)$.
+- **Target quantity**
+  $$\mathrm{Acc}(n,m,k;U) = \mathbb{E}_{u\notin\text{train}}\ \mathbb{E}_{i\in G}\ \Pr\big[\arg\max_{i'\in G} s_u(\bar x_k(i), i') = i\big],$$
+  estimated by leave-one-subject-out with the user as the statistical unit.
+- **Cost model:**
+  - the user pays $\tau(n+m)$ once per user, or per wear, with $\tau$ = 0.2 s of stimulus or about 0.32 s of room time;
+  - each decision costs $\tau k$;
+  - the developer pays about 10 lab hours per training user.
+- **The ladder** is the set of finite differences of Acc along $n$, $m$, $k$, the day, the device and $U$, each priced by the cost model. Every result section estimates one of them.
+
 
 **S3.1 Device, paradigm, recording schedule** (status R; expands `:80-85`).
 - **Claim:** the recording structure decides what "calibration", "session" and "new user" can mean.
@@ -395,16 +412,30 @@ The neuroscience citations (Thorpe, Carlson, Cichy, Grootswagers 2019, Kaneshiro
 
 **S3.4 The ladder and its price list** (status N). Table T2 = §2.4, with columns rung / what the user supplies / stimulus time / room time / labels? / how often (per decision, per wear, per user, developer-side) / measured?
 
-### S4. What the data predict (1.2 / 1.5), status N\* (mostly T0, partly T1)
+### S4. The data, quantified, and what it predicts (1.0 / 1.3), status N\* (mostly T0, partly T1)
 
-**Claim.** Five properties of the signal predict the obstacles. Each subsection ends in a boxed prediction P#. Table T3 (the prediction register, §7) collects them: obstacle → prediction → component → test → outcome → prospective or post hoc.
+**Claim.** Five measurable properties of the data predict the obstacles. Each is stated as a small generative or variance model with numbers estimated from the data, and ends in a prediction P#. Table T3 (the prediction register, §7) collects them. No physiology beyond one sentence.
 
-Details in §7 of this document. In brief:
-- **O1. Single-trial signal-to-noise ratio and the limit of averaging.** Variance budget; noise ceiling; 1/d′² = a/k + b. (F3a, F4)
-- **O2. When, where, what.** Onset 60-80 ms, peak 100-200 ms, posterior channels, mid-level features; RSVP overlap. (F3b-d)
-- **O3. Why users differ.** Folding, conductivity, cap placement, latency. On the release this shows up mostly as a first-order offset in embedding space. Frame it as recenter / stretch / rotate. (F5)
-- **O4. Sessions and days.** Cap re-application changes gains, impedance and noise (second order, at the sensors). On the release, per-session MVNN hides this. (F7)
-- **O5. Device.** 2-4× less image signal, heavier tails, constant 56 ms lag. (F8)
+- **O1. Single-trial SNR and the limit of averaging.**
+  - Model: $x = \mu + s_u(i) + \varepsilon$ with $\mathrm{Var}(s)/\mathrm{Var}(x) \approx 0.37\%$.
+  - Averaging shrinks only $\varepsilon$, so separability follows $1/d'^2 = a/k + b$: $a$ is trial noise, $b$ is representation and decoder error that does not average away.
+  - Gives the noise ceiling and predicts the k-curve shape, the crossover near k≈3, and why per-user corrections matter only at small k. (F3a, F4)
+- **O2. Temporal and spatial structure, including neighbour overlap.**
+  - Time-resolved decodability and channel occlusion.
+  - A linear superposition model $x_t = \sum_l h_l * s(i_{t-l}) + \varepsilon$ for the RSVP stream; neighbours explain 0.22% of the variance.
+  - Predicts which targets (mid-level features) and which inputs matter, and that neighbour removal is futile. (F3b-c)
+- **O3. Between-user shift.**
+  - In embedding space, $e = R_u\, t(i) + o_u + \eta$.
+  - The first-order offset $o_u$ can be estimated without labels, with error $\propto 1/\sqrt n$. That predicts recentering saturates within tens of trials.
+  - The second-order part $R_u$ needs labels and has more parameters than 300 labels can fit freely. That predicts the ridge posterior beats a free adapter and that richer input transforms fail.
+  - Random-effects view: the shared model's error falls with $U$ towards the between-user variance $\sigma_b^2$. That predicts where the per-doubling gain must bend. (F5, F9)
+- **O4. Sessions and days: variance components.**
+  - Decompose the per-user embedding offset over the nested design: $\sigma^2_{\text{user}}$ vs $\sigma^2_{\text{day}\mid\text{user}}$ vs $\sigma^2_{\text{session}\mid\text{day}}$.
+  - If $\sigma^2_{\text{day}} \ll \sigma^2_{\text{user}}$, calibrate once per user; otherwise per wear. This is the direct, quantitative answer to "once or repeatedly?".
+  - On the release, the per-session MVNN removes part of the sensor-level session shift, so this is a lower bound. (F7)
+- **O5. Device shift.**
+  - Covariate shift with three measurable parts: a constant latency offset (56 ms), heavier tails (p99.9 18 vs 8 SD), and 2-4× lower image-specific signal.
+  - The first two are fixable with input alignment; the third is not. That predicts the consumer-headset ceiling. (F8)
 
 ### S5. Reference decoder: one component per obstacle (0.9 / 1.2), status R
 
@@ -627,11 +658,11 @@ Each row says whether the result rests on 3 dev users, 4 users or 10 users.
 | T1-2 | **Does recentering and calibration transfer across sessions and days?** (release, saved models) | Recentering offset behaves as a user trait. A quick unreplicated check on M3 embeddings, zero track, gave 9.43 / 9.29 / 9.37 for same session / other session same day / other day, against 8.71 with no recentering and 9.41 from all sessions. Prediction: calibration also transfers within ≤0.3 pp **(prediction to register)**. Also test a contiguous-block calibration (one run). | CPU minutes for the posterior; GPU minutes for the adapter | RQ4, F7b-c; turns `:450-451` from a limitation into a result | P1 |
 | T1-3 | Evaluation-only ablations on M4 at 10 folds: n=0 (no recentering), pooled hyperparameters, a hypernetwork whose only inputs are (n, m), leave-one-head-out, gradient fine-tuning of the heads with 300 labels | n=0 about 0.7 below n=50 (SA1-rc gave +0.75, 4/4); the (n, m)-only hypernetwork recovers part of the +0.97; head fine-tuning ≤ posterior | a few GPU-h, evaluation only | RQ2, S7.1 decomposition, "is the hypernetwork needed" | P1 |
 | T1-4 | Per-user noise ceiling saved as JSON, as a function of k, with day-1 templates and day-2 queries | Ceiling vs accuracy correlates at k=1 and not at k=80. Earlier values: r 0.72-0.82 on validation, Spearman 0.43-0.59 on test. Choose **one** pre-specified statistic now. | GPU minutes or a CPU port | P1a, F4, F5a | P1 |
-| T1-5 | ERP / GFP, topomaps and time-resolved decodability (ridge per 20-ms bin; occipital vs all channels vs Fp1/Fp2) for all 10 users | Peak at 100-200 ms, posterior; near zero after about 500 ms; Fp channels carry little | CPU 5-10 min per user | O2, F3d, the eye-movement question | P1 |
+| T1-5 | Time-resolved decodability (ridge per 20-ms bin; occipital vs all channels vs Fp1/Fp2) for all 10 users, as data statistics. ERP and topomap plots only if they come for free. | Information concentrated at 100-200 ms and in posterior channels; near zero after about 500 ms; Fp channels carry little (no eye shortcut) | CPU 5-10 min per user | O2, F3, the shortcut check | P2 |
 | T1-6 | Channel and time occlusion on the saved M4 models | Posterior channels and 0-0.4 s carry most of the accuracy for new users too. This is the brief's "fewer channels, is cross-subject kept?" question. | GPU minutes | O2, brief | P1 |
 | T1-7 | Variance budget and overlap for all 10 users (`scripts/overlap_diagnostic.py`) | Image-specific share well below 1% for every user; ranking follows the ceiling | CPU minutes per user | O1, F3a | P2 |
 | T1-8 | Fit the k-curve model 1/d′² = a/k + b per user with CIs | Trial noise dominates up to k ≈ 3.4 (fit a = 0.52, b = 0.154 zero; 0.43 / 0.137 cal300); the crossover of training on 1-4 averages should land near this k | seconds | P1b, the ranking-flip contribution | P1 |
-| T1-9 | Within-user cross-day vs between-user RDM and ERP similarity; each user's distance to the population vs accuracy | Within-user similarity well above between-user; distance correlates negatively with zero-track accuracy and explains part of what the ceiling leaves | CPU about 10 min | O3, scaling forecast from σ_b²/σ_w² | P2 |
+| T1-9 | **Variance components over the nested design** (user ⊃ day ⊃ session) of the embedding offset and of per-image responses, from the saved embeddings and the repetition → day map. Also each user's distance to the population mean vs accuracy. | $\sigma^2_{\text{day}} \ll \sigma^2_{\text{user}}$ (calibrate once per user); the distance to the population correlates negatively with zero-track accuracy; $\sigma_b^2/\sigma_w^2$ feeds the scaling prediction P3d | CPU about 10 min | O3, O4, P3d, P4a; answers "once or repeatedly?" | P1 |
 | T1-10 | Time on task: accuracy by run 1-5, morning vs afternoon; impedance vs session quality (n = 40 sessions) | Small decline over runs; weak impedance effect; session quality varies (sub-03 5.90-11.85 by session, about ±1.3 pp per cell) | CPU minutes | O4 | P3 |
 | T1-11 | Headset diagnostics: GFP latency curves, tails, Alljoined noise ceiling on 32 channels, and a lab-on-32-channels reference by masking | If the Alljoined ceiling is about 3× lower than the lab's on the same channels, the gap is device signal, not domain | CPU / GPU minutes | O5, F8, rewrite of `:392-393` | P2 |
 | T1-12 | Raw causal preprocessing for the other 9 users (sub-01 is done), keeping session, run and onset per trial | Enables realistic day-1 whitening. sub-01 took about 20-25 min at 3 workers; 9 users about 3-4 h at 3 CPUs; about 3.1 GB float16 per user per variant | CPU hours, resumable, nice | O4, MVNN disclosure → result | P2 |
@@ -682,21 +713,18 @@ Each row says whether the result rests on 3 dev users, 4 users or 10 users.
 | **P3b** | O3. 63×63 adapter = 3,969 parameters for 300 labels; MVNN has already whitened the sensors. | Richer per-user input transforms and second-order whitening are neutral or negative. | small adapter only; whitening not used | negative table (S9) | post hoc |
 | **P3c** | O3. Per-user binomial SE is about 0.7 pp at 2,000 queries, so 300 labels cannot tune per-user hyperparameters. A backbone fits its own training users, so they need no correction. | Hyperparameters must be amortised across users; per-user leave-one-out tuning should fail; an in-sample meta-learner learns "no correction". | cross-fitted amortised posterior (S5.4-5.5) | Hypernetwork +0.97 vs leave-one-out +0.20 / pooled +0.23 / oracle +0.61; STACK-H −2.16 / −2.83; R3 hypernetwork −0.58 per doubling | post hoc (the mismatch diagnosis came before the cross-fitted design: verify in AR log order) |
 | **P3d** | O3. A random-effects model: between-user deviation σ_b² against within-user noise σ_w². | Shared-model error falls with U until it reaches σ_b², so the +2 pp per doubling must bend at a U predicted from σ_b²/σ_w². | more training users | Not computed yet (T1-9 gives σ_b²/σ_w²; T2-7 tests the form) | **prospective** |
-| **P4a** | O4. Cap re-application between days changes gains, impedances and noise (second order, at the sensors); evoked topography and latency are a user trait (textbook, **verify with T1-9**). | The embedding offset and the label calibration transfer across days on the release (loss ≤0.3 pp). | calibrate once per user | Quick check: offset same-session 9.43 vs other-day 9.37 (+0.06, 6/10 users). Full test T1-2. | **prospective** for calibration |
+| **P4a** | O4. Variance components of the embedding offset: if $\sigma^2_{\text{day}\mid\text{user}} \ll \sigma^2_{\text{user}}$ (to be estimated, T1-9), the offset is a user trait. | The embedding offset and the label calibration transfer across days on the release (loss ≤0.3 pp). | calibrate once per user | Quick check: offset same-session 9.43 vs other-day 9.37 (+0.06, 6/10 users). Full test T1-2. | **prospective** for calibration |
 | **P4b** | O4. Same as P4a, on deployable data. | Without the transductive MVNN, whitening fitted on day 1 loses accuracy on day 2; label-free re-whitening from minutes of day-2 EEG recovers most of it. | per-wear whitening (S5, front end) | R0 within-user bounds; T1-12 + T2-2 | **prospective** |
 | **P5** | O5. Alljoined: encoding r 0.02-0.07 vs 0.10 for THINGS-EEG2 on the same 32 channels; p99.9 = 18 vs 8 SD; half-max onset 128 vs 72 ms with equal peak width (a constant 56 ms delay, not jitter). | Without clipping the decoder collapses; a fixed shift helps; single trials stay near chance whatever the alignment; training on consumer users does not fix it (signal-limited). | clip + population shift (S5.6) | 0.54 → 1.39 with clipping; shift 0.85 → 1.29 (18/20); Alljoined-trained 1.2-1.7%. Lab-on-32-channels and Alljoined ceiling pending (T1-11). | post hoc + **prospective** reference |
 | **P6** | Cross-protocol (THINGS-EEG1: 10 Hz, 50 ms, a single viewing). | Each EEG1 user is worth a small fraction of an EEG2 user; pooling without per-dataset stems dilutes training. | none | STACK-C −1.02 / −0.66; per-user EEG1 encoding r (cheap) | post hoc |
 
-**Neuroscience text** (S4, about 1 page, with citations):
-- EEG sources and volume conduction.
-- Visual ERP time course: Thorpe 1996; Carlson 2013; Cichy 2014.
-- RSVP overlap: Grootswagers 2019.
-- Shared geometry with user-specific coordinates: Haxby 2011.
-- The recenter / stretch / rotate alignment frame: Zanini 2018; Rodrigues 2019; He & Wu. The parts of our system map onto it:
-  - MVNN is sensor-level, per-session recentering, already in the release;
-  - embedding recentering is the "recenter" step;
-  - embedding whitening is "stretch", and it was negative;
-  - the ridge posterior is a supervised "rotate".
+**Alignment frame for S5** (replaces the earlier "neuroscience text"). Map the system onto the recenter / stretch / rotate decomposition of BCI transfer learning (He & Wu 2019; Zanini 2018; Rodrigues 2019):
+- MVNN is sensor-level, per-session recentering and stretching, already in the release;
+- embedding recentering is "recenter" (estimates $o_u$);
+- embedding whitening is "stretch", and it was negative;
+- the ridge posterior is a supervised, regularised "rotate" (estimates $R_u$).
+
+This frame, together with the O1-O5 models, is the whole theory section. There is no physiology section.
 
 ---
 
@@ -708,7 +736,7 @@ Each row says whether the result rests on 3 dev users, 4 users or 10 users.
 4. **Data access.** Can the lab provide or record users with the deployment protocol: a contiguous calibration block, the cap re-applied on separate days, setup time measured, possibly a consumer headset in parallel? Do you know of other multi-session THINGS-style datasets?
 5. **Calibration practice.** How long does cap preparation take in your lab (gel vs dry), and how often do you recalibrate deployed ERP or RSVP systems? This decides whether minutes of calibration matter next to setup time.
 6. **Use case.** In passive RSVP the display knows the image, so labels are free and only time costs. Is a zero-label track meaningful (images the system did not choose, covert attention), or should we centre the report on short labeled calibration?
-7. **Neuroscience depth.** Which analyses would you consider sufficient evidence of understanding the data: ERP / topography, time-resolved decoding, eye-movement checks, between- vs within-user similarity?
+7. **Depth of the data analysis.** We plan a quantitative data section (signal-to-noise ratio and noise ceiling, an averaging model, variance components over user / day / session, device shift) without physiology. Is that the right level for the course, or do you expect any ERP or topographic interpretation?
 8. **Compute.** Is there GPU budget for about 30 GPU-h (seeds) and 50-75 GPU-h (scaling robustness)?
 9. **Publication.** Would you advise, or co-author, a paper, and which venue fits: J. Neural Eng. / TNSRE for the calibration and session story, or an ML venue? IJCAI-27's paper deadline is Jan 11, 2027 (literature review, verify).
 
@@ -755,6 +783,8 @@ Scores are 1-10 per criterion.
 | Evidence already available (high = little new work) | 6 | 6 | 8 |
 | Honesty (claims match evidence, gaps visible) | 6 | 9 | 5 |
 | **Total** | **37** | **39** | **32** |
+
+**Note after the scope change (ML-led, data quantified, no physiology).** Obstacle-first loses its "neuroscience course" advantage. The ladder stays the winner, and its data section is now statistical (S4).
 
 **Winner: the assumption ladder.** It answers the user's practical questions directly: what calibration costs, whether it is needed once or per day, and whether one sitting or several days matters. It makes unmeasured rungs visible instead of hiding them, and it gives a protocol contribution that survives the modest ML novelty.
 
