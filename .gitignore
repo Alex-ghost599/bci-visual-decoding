@@ -38,13 +38,15 @@
 !/configs/experiments/*.json
 !/configs/experiments/.gitkeep
 
-# Course report source (LaTeX, figure and style scripts, figures) and the figures linked from the docs.
+# Course report and defence slides: LaTeX, figure and style scripts, figures, compiled PDFs; docs figures.
 !/report/
 !/report/*.tex
 !/report/*.py
 !/report/figures/
 !/report/figures/*.pdf
 !/report/figures/*.png
+!/report/*.pdf
+!/report/README.md
 !/docs/figures/*.png
 
 # Keep project agent instructions local, even if more Markdown is allowed later.
