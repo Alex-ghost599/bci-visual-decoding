@@ -8,6 +8,8 @@
 | `make_figures.py` | Figure 1 of the report, from the result JSONs under `/workspace/data/bci/autoresearch` |
 | `make_slide_figures.py` | Slide charts (`figures/slide_*.pdf`), from numbers copied from the report; needs only matplotlib |
 | `check_style.py` | Style lint for `main.tex` |
+| `slide_tables.tex`, `slide_tables.pdf` | The slides' tables and method formulas, one per page, for the HTML version of the deck |
+| `render_slide_tables.py` | Renders those pages to `figures/table_*.png` (needs pymupdf) |
 
 ## Build
 
