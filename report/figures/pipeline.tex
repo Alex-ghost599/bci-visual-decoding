@@ -1,0 +1,81 @@
+% Deployment pipeline for a new user (figure "pipeline").
+% \input inside a figure environment. Needs in the preamble:
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+% Width <= \linewidth = 16.4 cm (A4, 2.3 cm margins).
+% Colours = report/figs/style.py: BLUE shared, ORANGE per user, AQUA per decision.
+% Topology follows src/bci/research/sesame.py (adapt, PostPredictor): the final score is the
+%   input-calibrated score on e_h(x+Ax) recentred by u_h, PLUS (w=1) the posterior score on the
+%   UNADAPTED embeddings e_h(x) recentred with strength a; u_h is computed from unadapted embeddings.
+% Test heads = sesame.STAGE2_HEADS = emb/STACKk/*.npz "heads":
+%   internvit6b_l28, bigg14_l27, internvit6b_l31, vith14_l10, dinov2g_l16.
+% Numbers: 17 s = 50 x 0.346 s and 1.7 min = 300 x 0.346 s, room time per presentation
+%   (data_nature/structure.json summary/per_user/room_s_per_train_pres/mean = 0.3461 s);
+%   day-transfer loss of the full model 0.17 / 0.34 pp (data_nature/crossday.json derived:
+%   "full M4: q day2, pool day1 - pool day2 (transfer loss)" = -0.170,
+%   "full M4: q day1, pool day2 - pool day1 (transfer loss)" = -0.341).
+\definecolor{plShared}{HTML}{257DE0}%
+\definecolor{plUser}{HTML}{F47230}%
+\definecolor{plDecision}{HTML}{00B894}%
+\definecolor{plGrey}{HTML}{6B6B6B}%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=1.6mm]},
+  pl/box/.style={draw=#1, fill=#1!10, rounded corners=2pt, line width=0.6pt,
+                 align=center, inner sep=2.5pt},
+  pl/flow/.style={->, line width=0.6pt, draw=black!75},
+  pl/lab/.style={font=\scriptsize, inner sep=1pt},
+]
+% rows: top (adapted input) y = 1.3, bottom (unadapted input) y = -1.0
+% ---------------- query, adapter, encoder ----------------
+\node[pl/box=plDecision, text width=1.15cm, minimum height=3.2cm] (x) at (0.65,0.15)
+  {query\\ $\bar x_k$\\[2pt] \scriptsize mean of\\ \scriptsize $k$ views,\\ \scriptsize $63{\times}250$};
+\node[pl/box=plUser, text width=2.05cm] (ad) at (2.65,1.3)
+  {input adapter\\ $x\mapsto x{+}Ax$\\ \scriptsize 300 labels ($\approx$1.7\,min)};
+\node[pl/box=plShared, text width=1.85cm, minimum height=3.2cm] (enc) at (5.57,0.15)
+  {encoder $f_\theta$\\[1pt] \scriptsize conv trunk $+$\\ \scriptsize 5 heads $e_h$;\\ \scriptsize trained on\\
+   \scriptsize $U$ users, frozen};
+% ---------------- per-user corrections ----------------
+\node[pl/box=plUser, text width=3.2cm] (rc) at (8.75,1.3)
+  {recentering\\ \scriptsize label-free: $u_h$ from $n$ unlabeled\\ \scriptsize trials ($n{=}50$: $\approx$17\,s)\\[1pt] $\hat e_h=e_h(x{+}Ax)-u_h$};
+\node[pl/box=plUser, text width=3.2cm] (po) at (8.75,-1.0)
+  {ridge posterior\\ \scriptsize same 300 labels\\[1pt] $y_h=\sigma_h z_h+z_h R_h$\\
+   \scriptsize $z_h=e_h(x)-a\,u_h$};
+\node[pl/box=plShared, text width=3.75cm, below=4.5mm of po] (hn)
+  {hypernetwork $g_\psi$\\ \scriptsize meta-trained on other users'\\ \scriptsize out-of-sample embeddings};
+% ---------------- score, retrieval, gallery ----------------
+\node[pl/box=plDecision, text width=3.45cm] (sc) at (12.6,1.3)
+  {score $s(x,i)=$\\ $\sum_h \cos\!\big(\hat e_h,t_h(i)\big)$\\
+   $+\sum_h w_h \cos\!\big(y_h,t_h(i)\big)$};
+\node[pl/box=plDecision, text width=1.42cm, right=2.2mm of sc] (ret)
+  {200-way\\ retrieval\\[1pt] $\arg\max_i s$};
+\node[pl/box=plShared, text width=3.6cm, anchor=north east] (gal) at (ret.east |- 0,-0.15)
+  {gallery $t_h(i)$, $i\le 200$\\ \scriptsize frozen vision models:\\ \scriptsize InternViT-6B L28, L31;\\
+   \scriptsize OpenCLIP bigG L27;\\ \scriptsize ViT-H/14 L10; DINOv2-g L16};
+% ---------------- arrows ----------------
+\draw[pl/flow] (x.east |- ad.west) -- (ad.west);
+\draw[pl/flow] (ad.east) -- node[pl/lab, above] {$x{+}Ax$} (enc.west |- ad.east);
+\draw[pl/flow] (x.east |- po.west) -- node[pl/lab, above] {$x$} (enc.west |- po.west);
+\draw[pl/flow] (enc.east |- rc.west) -- node[pl/lab, above] {$e_h$} (rc.west);
+\draw[pl/flow] (enc.east |- po.west) -- node[pl/lab, above] {$e_h$} (po.west);
+\draw[pl/flow, draw=plUser] (rc.south) -- node[pl/lab, right, text=plUser] {$u_h$} (po.north);
+\draw[pl/flow, draw=plShared] (hn.north) -- node[pl/lab, right, text=plShared] {$a,\ \lambda_h,\ w_h$} (po.south);
+\draw[pl/flow] (rc.east) -- node[pl/lab, above] {$\hat e_h$} (sc.west);
+\path (sc.south west) ++(0.45,0) coordinate (yin);
+\draw[pl/flow] (po.east) -| node[pl/lab, right, pos=0.75] {$y_h$} (yin);
+\draw[pl/flow, draw=plShared] (gal.north -| sc.south east) ++(-0.6,0) coordinate (gt)
+  -- node[pl/lab, right, text=plShared] {$t_h(i)$} (gt |- sc.south);
+\draw[pl/flow] (sc.east) -- (ret.west);
+% ---------------- legend ----------------
+\begin{scope}[shift={(0,-1.55)}]
+  \foreach \c/\t/\y in {plShared/{shared: trained once (developer)}/0.4,
+                        plUser/{per user: once, at first use}/0.8,
+                        plDecision/{per decision (each query)}/1.6} {
+    \node[draw=\c, fill=\c!10, rounded corners=1pt, minimum width=3mm, minimum height=2.2mm,
+          inner sep=0pt] (sw) at (0.15,-\y) {};
+    \node[anchor=west, font=\scriptsize, inner sep=1pt] at ([xshift=1pt]sw.east) {\t};
+  }
+  \node[anchor=west, font=\scriptsize, text=plGrey, inner sep=1pt] at (0.32,-1.2)
+    {reused on another day: $-0.17$ / $-0.34$\,pp top-1};
+\end{scope}
+\end{tikzpicture}%

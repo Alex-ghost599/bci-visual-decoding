@@ -7,7 +7,7 @@ The predictions were registered in `docs/experiments/predictions_2026-12-14.md` 
 - **Verification:** each analysis was reviewed by an independent adversarial verifier. All 7 were judged free of material errors. Their wording and caveat points are folded in below.
 - **Conventions:** mean ± population SD (ddof=0) over the 10 users. CIs are percentile bootstraps over users (10k resamples). "k/10" counts users in the stated direction.
 
-**Score: 16 of 26 predictions pass and 10 fail.** The verdicts are as registered and the criteria were not changed. Where a registered contrast turned out to be confounded, the controlled contrast is given next to it and labelled as post hoc.
+**Score: 17 of 26 predictions pass and 9 fail** (corrected 2026-12-14: an earlier count said 16 and 10; the verdict table below is unchanged). The verdicts are as registered and the criteria were not changed. Where a registered contrast turned out to be confounded, the controlled contrast is given next to it and labelled as post hoc.
 
 ## Verdicts
 
@@ -34,7 +34,7 @@ The predictions were registered in `docs/experiments/predictions_2026-12-14.md` 
 | F1 | pass | 1/d′² = a/k + b gives R² ≥ 0.95 in 10/10 users (zero track) and 9/10 (cal300; sub-04 0.948). |
 | F2 | pass | b > 0 in 10/10 users. Pure √k scaling gives R² ≈ −10. The conservative worst-case noise bound gives 8/10. |
 | F3 | pass | k* = a/b = 3.61 ± 1.15 (range 2.5-6.3) zero; 3.46 cal300. |
-| F4 | pass | Posterior on − off at k=80: +0.05 pp, CI [−1.45, 1.53]. No detectable gain, though not an equivalence result. |
+| F4 | pass | Posterior on − off at k=80: +0.05 pp, CI [−1.40, 1.58]. No detectable gain, though not an equivalence result. |
 | F5 | pass | Spearman ρ of user rankings with M4 (validation): ≥ 0.90 (M1-M3). It doesn't hold for M0 (0.48) or on test for M1 (0.72). |
 | G1 | pass (narrow) | Recentering n=50 vs none: +0.41 [0.08, 0.73], 8/10. With 5 instead of 10 draws it gives 0.399 (a fail). sub-04 and sub-08 are hurt at every n. |
 | G2 | pass | A hypernetwork that sees only (n, m) recovers 76% [56, 91] of the full net's gain over the pooled setting at m=300, and 93% at m=1000. |
