@@ -23,38 +23,37 @@
 \maketitle
 
 \begin{abstract}
-We decode which of 200 images a person is looking at from a single EEG trial, for a person whose data the decoder
+We decode which of 200 images a user is looking at from a single EEG trial, for a new user whose data the decoder
 never saw in training.
-The new user supplies unlabelled trials and, optionally, 300 labelled trials, about one minute of viewing.
-On THINGS-EEG2 with leave-one-subject-out evaluation, the final decoder more than doubles the Top-1 accuracy of an
-ATM-S baseline trained across users and improves every held-out user.
-A hypernetwork that sets the hyperparameters of a closed-form per-user correction adds to labelled calibration on
-every held-out user.
-Accuracy grows with the number of training users at a steady rate per doubling, which we use to forecast the value
-of recording more users.
+The new user supplies unlabeled trials and, optionally, 300 labeled trials, which take about one minute of viewing.
+On THINGS-EEG2 with leave-one-subject-out evaluation, our final decoder more than doubles the Top-1 accuracy of an
+ATM-S baseline trained across users and improves accuracy for every held-out user.
+When labels are available, a closed-form per-user correction whose hyperparameters are set by a hypernetwork adds to
+labeled calibration for all 10 held-out users on validation trials.
+As accuracy grows with the number of training users at a steady rate per doubling, we use this trend to forecast the
+value of recording more users.
 \end{abstract}
 
 \section{Introduction}
 
-Visual decoding from EEG is usually evaluated within one user and on queries averaged over 80 viewings of the
-same image.
-A deployed decoder meets a new user and sees each image once.
-We therefore evaluate on users held out from training, with single-trial queries, and allow only data that a new
-user can supply in a few minutes.
+Visual decoding from EEG is usually evaluated within one user and on queries averaged over 80 viewings of the same
+image, while a deployed decoder meets a new user and sees each image only once.
+We therefore evaluate on users held out from training with single-trial queries, and allow the new user to supply
+only data that can be recorded in about a quarter of an hour.
 
 We first reproduce the within-user ATM-S baseline \cite{li2024atm}.
-We then build a cross-user decoder in four steps, each tested against the previous one on the same held-out users,
-and add a per-user correction whose hyperparameters a small hypernetwork predicts from the user's own data.
-Finally, we measure how accuracy depends on the number of labelled trials, viewings per query and training users,
+Starting from ATM-S trained across users, we then build a cross-user decoder in four steps, each tested against the
+previous one on the same held-out users.
+The last step adds a per-user correction whose hyperparameters a small hypernetwork predicts from the user's own data.
+Finally, we measure how accuracy depends on the number of labeled trials, viewings per query and training users,
 and test the decoder on a consumer headset that it was not trained on.
-
 \section{Setup}
 \label{sec:setup}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Notation. Each symbol has one meaning throughout.}
+\caption{Notation used throughout the report, where each symbol keeps one meaning.}
 \label{tab:notation}
 \begin{tabular}{@{}ll@{}}
 \toprule
@@ -65,8 +64,8 @@ $h = 1,\dots,H$ & output head, $H=5$ \\
 $e_h(x) \in \mathbb{R}^{128}$ & normalized embedding of trial $x$ from head $h$ \\
 $t_h(i) \in \mathbb{R}^{128}$ & normalized target of image $i$ for head $h$ (projected vision-model features) \\
 $\bar t_h$ & mean of $t_h$ over training images \\
-$n$ & number of unlabelled trials of the new user \\
-$m$ & number of labelled trials of the new user \\
+$n$ & number of unlabeled trials of the new user \\
+$m$ & number of labeled trials of the new user \\
 $k$ & number of viewings averaged into one query \\
 $U$ & number of training users \\
 $A \in \mathbb{R}^{C \times C}$ & per-user input adapter \\
@@ -79,123 +78,139 @@ M0--M4 & the five models compared (Section~\ref{sec:method}) \\
 \end{table}
 
 \paragraph{Data.}
-THINGS-EEG2 \cite{gifford2022things} contains 10 users who viewed images in rapid serial presentation, one image
-every 200\,ms.
-The training set has 16{,}540 images from 1{,}654 concepts, each viewed 4 times.
-The test set has 200 images from 200 other concepts, each viewed 80 times.
-We use the released preprocessed EEG (Table~\ref{tab:notation}).
+THINGS-EEG2 \cite{gifford2022things} contains EEG of 10 users who viewed images in rapid serial presentation, one
+image every 200\,ms.
+Its training set has 16{,}540 images from 1{,}654 concepts, each viewed 4 times, while the test set has 200 images
+from 200 other concepts, each viewed 80 times.
+We use the released preprocessed EEG, whose trial format is given in Table~\ref{tab:notation}.
 
 \paragraph{Generalization target.}
-The decoder is trained on 9 users and evaluated on the tenth (leave-one-subject-out, 10 folds).
-Validation and test images belong to concepts absent from training, so each fold tests a new user and new images at
-once.
+We evaluate with leave-one-subject-out over 10 folds, so in each fold the decoder is trained on 9 users and tested
+on the tenth, the held-out user.
 We hold out 200 of the 1{,}654 training concepts for validation and train on the remaining 1{,}454.
+As validation and test images belong to concepts absent from training, each fold tests generalization to a new user
+and to new images at once.
 
 \paragraph{Gallery and queries.}
-Retrieval is 200-way over real images, not concept templates, so chance is 0.5\% Top-1 and 2.5\% Top-5.
-The validation gallery holds one image per validation concept, and each query is one trial of a gallery image.
-We average over the 10 galleries formed by the 10 images of each concept.
+Each query is ranked against a gallery of 200 real images, not concept templates, so chance is 0.5\% Top-1 and
+2.5\% Top-5.
 The test gallery is the 200 test images.
-Unless a table says otherwise, queries are single trials ($k=1$), and results with $k=80$ are given only for comparison
-with the literature.
+The validation gallery holds one image per validation concept, and each query is one trial of a gallery image.
+Since every concept has 10 images, this gives 10 validation galleries, and we average over them.
+Unless a table says otherwise, each query is a single trial ($k=1$), and results with $k=80$ viewings are given only
+for comparison with the literature.
+Test single-trial accuracy is averaged over the first 20 of the 80 viewings of each test image.
 
 \paragraph{New-user data.}
-Two tracks differ in what the new user supplies.
-In the \emph{zero} track the user supplies $n=4000$ unlabelled trials of training images.
-In the \emph{cal300} track the user also supplies $m=300$ labelled trials, about one minute of viewing.
-Unlabelled and labelled trials come from training concepts only.
+The two tracks differ in what the new user supplies.
+In the \emph{zero} track the new user supplies $n=4000$ unlabeled trials, while in the \emph{cal300} track the user
+also supplies $m=300$ labeled trials, about one minute of viewing.
+Both kinds of trials show images of the 1{,}454 training concepts, never validation or test images.
 
 \paragraph{Model selection and statistics.}
-Every design decision used validation accuracy only.
-Test numbers were computed once per run and never used for
-selection.
+Every design decision was made on validation accuracy only, while test numbers were computed once per run and never
+used for selection.
 The statistical unit is the held-out user.
-We report mean $\pm$ standard deviation over the 10 users, and for comparisons the paired difference with a bootstrap
-95\% interval over users and the number of users that improved.
-
+We report mean $\pm$ standard deviation over the 10 users and, for comparisons, the paired difference with a
+bootstrap 95\% interval over users together with the number of users that improved.
 \section{Method}
 \label{sec:method}
 
 \paragraph{Backbone.}
-The backbone follows SESAME \cite{forest2026sesame}: a shared convolutional trunk with $H$ heads.
-Head $h$ is trained to match the features of one vision-model layer, projected to 128 dimensions by a learned linear
-map: InternViT-6B layers 28, 20 and 31 \cite{chen2024internvl}, OpenCLIP bigG layer 27 \cite{cherti2023openclip},
-and DINOv2-g layer 16 \cite{oquab2024dinov2}.
-The loss is a symmetric InfoNCE with temperature 0.07, weighted 1 for the InternViT layer-28 head and 0.7 for the
-others.
-As in SESAME, training mixes each trial with another user's trial of the same image, and its second stage adds
-synthetic users drawn around the real users' mean responses.
-Our one change to training is the query type: each training input is the average of a random 1 to 4 of the image's
-stored viewings, instead of always 4.
-At test time the trunk is frozen and image $i$ receives the score
+The backbone follows SESAME \cite{forest2026sesame} and consists of a shared convolutional trunk with $H$ heads.
+Each head $h$ is trained to match the features of one vision-model layer, projected to 128 dimensions by a learned
+linear map.
+The five layers are InternViT-6B layers 28, 20 and 31 \cite{chen2024internvl}, OpenCLIP bigG layer 27
+\cite{cherti2023openclip}, and DINOv2-g layer 16 \cite{oquab2024dinov2}.
+Every head is trained with a symmetric InfoNCE loss with temperature 0.07, weighted 1 for the InternViT layer-28 head
+and 0.7 for the others.
+As in SESAME, training mixes each trial with another user's trial of the same image using a random convex weight,
+and its second stage adds synthetic users drawn from a matrix-normal distribution around the real users' mean
+response.
+The only change we make to this training is that each training input is the average of a random 1 to 4 of the
+image's recorded viewings, instead of always 4.
+
+At test time the trunk is frozen and image $i$ of the gallery receives the score
 \begin{equation}
   s(x,i) = \sum_{h=1}^{H} \cos\big(\hat e_h(x),\, t_h(i)\big),
   \label{eq:score}
 \end{equation}
-where $\hat e_h$ is the recentered embedding below, computed from $x + Ax$ once the adapter $A$ is calibrated.
+where $\hat e_h$ is the recentered embedding defined below, computed from $x + Ax$ once the adapter $A$ is calibrated.
+Of the three per-user corrections below, recentering needs only unlabeled trials, while input calibration and the
+posterior need labeled trials.
 
-\paragraph{Recentering, no labels.}
-The new user's unlabelled trials shift the embeddings by a user-specific offset
+\paragraph{Recentering.}
+The embeddings of a new user are shifted by a user-specific offset.
+Recentering estimates it as the difference between the mean embedding of the $n$ unlabeled trials and the mean
+target,
 \begin{equation}
   u_h = \frac{1}{n}\sum_{j=1}^{n} e_h(x_j) - \bar t_h ,
   \label{eq:offset}
 \end{equation}
-and recentering uses $\hat e_h = \mathrm{normalize}(e_h - u_h)$.
+and subtracts it from every embedding, $\hat e_h = \mathrm{normalize}(e_h - u_h)$.
+The offset is computed once, from the input without the adapter.
 
-\paragraph{Input calibration, with labels.}
-The labelled trials fit an adapter $x \mapsto x + A x$, with $A=0$ at the start, by 50 steps of SGD (learning rate
-0.02) on the InfoNCE loss averaged over heads.
-The backbone stays frozen.
+\paragraph{Input calibration.}
+Calibration fits an adapter $x \mapsto x + A x$ to the labeled trials while the backbone stays frozen.
+The adapter starts at $A=0$ and is trained by 50 steps of SGD (learning rate 0.02) on the InfoNCE
+loss averaged over heads.
 
-\paragraph{Amortized posterior, with labels.}
-The second correction acts on embeddings computed without the adapter $A$.
-For head $h$, let $z = \mathrm{normalize}(e_h - a\,u_h)$, and let $Z$ stack the $m$ labelled trials' $z$ and $Q$ stack
-their targets $t_h$.
-A ridge map toward the targets gives
+\paragraph{Amortized posterior.}
+The posterior is a second correction from the labeled trials.
+It acts on embeddings computed without the adapter $A$, the same embeddings on which its hypernetwork is
+meta-trained.
+For head $h$, let $z = \mathrm{normalize}(e_h - a\,u_h)$ be the embedding recentered with strength $a$, and let $Z$
+stack the $z$ of the $m$ labeled trials and $Q$ stack their targets $t_h$.
+The posterior maps each embedding toward the targets with a scale $\sigma_h$ and a ridge map $R_h$,
 \begin{align}
   y_h &= \sigma_h z + z R_h, \label{eq:post}\\
   R_h &= (Z^\top Z + \lambda_h I)^{-1} Z^\top (Q - \sigma_h Z), \label{eq:ridge}
 \end{align}
 where $\sigma_h$ is the least-squares scale of $Q$ on $Z$.
+Thus, the ridge map fits only the part of the targets $Q$ that the scale leaves unexplained.
 The posterior score $\sum_h w_h \cos(y_h, t_h(i))$ is added to the calibrated score of Eq.~\eqref{eq:score}.
 
-The 11 hyperparameters $a$, $\lambda_{1..5}$ and $w_{1..5}$ come from a hypernetwork, a two-layer MLP with 64
-hidden units.
+\paragraph{Hypernetwork.}
+The posterior has 11 hyperparameters, $a$, $\lambda_{1..5}$ and $w_{1..5}$, which are not tuned for each new user but
+predicted by a hypernetwork, a two-layer MLP with 64 hidden units.
 Its inputs are $\log n$, $\log(m+1)$, the norms of $u_h$ and of the mean embedding, and the leave-one-out retrieval
-accuracy of Eq.~\eqref{eq:post} on the labelled trials at $\lambda \in \{1, 30, 1000\}$.
-Its output layer starts at zero, which gives $a=1$, $\lambda_h=30$ and equal weights.
+accuracy of Eq.~\eqref{eq:post} on the labeled trials at $\lambda \in \{1, 30, 1000\}$.
+Its output layer is initialized at zero, so before meta-training it predicts $a=1$, $\lambda_h=30$ and equal head
+weights.
 
-The hypernetwork for each fold is meta-trained on the other 9 users.
-Each of them was held out from its own fold's backbone, so its embeddings are out of sample, as a new user's are.
-An episode draws one user, $n$ log-uniform in $[50, 4000]$ and $m \in \{0, 30, 100, 300, 1000\}$, builds the
-posterior, and scores 200 single-trial queries of other training images with a 200-way InfoNCE loss.
+\paragraph{Meta-training.}
+The hypernetwork of each fold is meta-trained on the other 9 users only.
+We take each user's embeddings from the backbone of the fold in which that user was held out, so the embeddings are
+out of sample, as a new user's are.
+An episode draws one user, a number of unlabeled trials $n$ log-uniform in $[50, 4000]$ and a number of labeled trials
+$m \in \{0, 30, 100, 300, 1000\}$.
+It then builds the posterior and scores 200 single-trial queries of training images outside the labeled trials with
+a 200-way InfoNCE loss.
+With $m=0$ the posterior has no ridge map and reduces to recentering with strength $a$ and head weights $w_h$.
 Training runs 3000 Adam steps of 8 episodes each.
-The held-out user's own data never enters meta-training.
 
 \paragraph{Models compared.}
-Table~\ref{tab:main} lists five models.
-M0 is ATM-S trained on the 9 users without user-specific parameters, with an auxiliary masked-reconstruction loss
-and input-adapter calibration.
-M1 adds an auxiliary head onto ResNet-50 stage-3 features, CSLS scoring \cite{conneau2018word}, and an adapter
-initialized by a hypernetwork from the user's unlabelled trials.
+Table~\ref{tab:main} compares five models.
+M0 is ATM-S trained on the 9 users without user-specific parameters in training, with an auxiliary
+masked-reconstruction loss and input calibration.
+M1 adds to M0 an auxiliary head onto ResNet-50 stage-3 features, CSLS scoring \cite{conneau2018word}, and an adapter
+initialized by an input hypernetwork from the user's unlabeled trials.
 M2 is the backbone above trained on 4-viewing averages, with recentering and input calibration.
-M3 trains on random 1 to 4 viewing averages.
-M4 adds the amortized posterior to M3 and is our final model.
-
+M3 is M2 trained on averages of a random 1 to 4 viewings, and M4, our final model, adds the amortized posterior to M3.
 \section{Results}
 
 \subsection{Baseline reproduction}
 
 We reproduced within-user ATM-S with epoch selection on the validation concepts, retraining on all training
-concepts, and $k=80$ test queries (Table~\ref{tab:repro}).
-The reference code selects the epoch on the test set and maps the tenth user to a shared embedding, and we did
-neither.
+concepts and $k=80$ test queries (Table~\ref{tab:repro}).
+Our setup differs from the reference code, which selects the epoch on the test set and maps the tenth user to a
+shared embedding.
 
 \begin{table}[h]
 \centering
 \small
 \caption{\textbf{The ATM-S reproduction matches the published numbers within one standard deviation.}
-Within-user, 200-way test retrieval with $k=80$, mean $\pm$ std over 10 users.}
+We report within-user 200-way test retrieval with $k=80$ as mean $\pm$ std over 10 users.}
 \label{tab:repro}
 \begin{tabular}{@{}lcc@{}}
 \toprule
@@ -213,9 +228,11 @@ ATM-S, ours & 25.15 $\pm$ 5.99 & 56.50 $\pm$ 7.34 \\
 \centering
 \small
 \caption{\textbf{The final model M4 more than doubles the baseline's single-trial accuracy for a new user.}
-Top-1 (\%), mean $\pm$ std over 10 held-out users. ``Step'' is the paired change from the row above on validation
-single trials, with its bootstrap 95\% interval and the number of users that improved. M4 is averaged per user over
-three runs. Training time is per fold on one H100 GPU, often shared by two folds. Per-user adaptation takes seconds.}
+Top-1 (\%) is the mean $\pm$ std over 10 held-out users, and M4 is averaged per user over three runs.
+``Step'' is the paired change from the row above on validation single trials, given with its bootstrap 95\% interval
+and the number of users that improved.
+Training time is per fold on one H100 GPU, which was often shared by two folds, while per-user adaptation takes
+seconds.}
 \label{tab:main}
 \begin{tabular}{@{}l cc cc cc cc r@{}}
 \toprule
@@ -237,27 +254,31 @@ M4 & 9.45 $\pm$ 2.52 & \textbf{11.40} $\pm$ 2.75 & $-$0.15 {\scriptsize 4/10} & 
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:main} shows that every step helps on the calibrated track except M2, whose gain appears only without
-labels and at $k=80$.
-M1 is the largest step, and in development runs most of it came from the auxiliary head onto mid-level image features.
-M3 helps on both tracks, consistent with training on queries that resemble single trials.
-M4 changes only the calibrated track, since the posterior is used only when labels exist; its zero-track difference
-from M3 is training noise.
-Top-5 accuracies follow the same order and are in Appendix~\ref{app:tables}.
+In Table~\ref{tab:main}, every step improves the cal300 track except M2, whose gain appears only in the zero track
+and at $k=80$ on both tracks.
+M1 gives the largest step, and in development runs most of it came from the auxiliary head onto ResNet-50
+stage-3 features.
+M3 helps on both tracks, which is consistent with training on queries that resemble single trials.
+As the posterior is used only when labels exist, M4 changes only the cal300 track, and since M4 was trained in
+separate runs, its zero-track difference from M3 is training noise.
+Against M0, M4 improves all 10 users, by $+5.26$ points [4.15, 6.59] in the zero track and $+6.82$ [5.70, 8.06] in
+the cal300 track.
+Top-5 accuracies follow the same order and are given in Appendix~\ref{app:tables}.
 
-Switching the posterior off in the same trained models isolates its effect from training noise.
-The paired gain on validation single trials is $+0.79$ points [0.46, 1.15] with all 10 users improving, and $+0.55$
-[0.33, 0.76] on test single trials with 9 of 10.
-At $k=80$ the posterior gives no measurable gain.
+To separate the effect of the posterior from training noise, we switch it off in the same trained models.
+The posterior then improves validation single trials by $+0.79$ points [0.46, 1.15] for all 10 users and test single
+trials by $+0.55$ [0.33, 0.76] for 9 of 10 users, while at $k=80$ it gives no measurable gain.
 
 \subsection{Controls}
 
 \begin{table}[t]
 \centering
 \small
-\caption{\textbf{All controls fall to chance or below the label-free track.}
-Validation single-trial Top-1 (\%), mean $\pm$ std over users. Model M4, third run, 10 users (its zero track:
-9.54). The training shuffle used M2 with one head and 4 users. Chance is 0.5\%.}
+\caption{\textbf{All controls fall to chance or below the zero track.}
+We report validation single-trial Top-1 (\%) as mean $\pm$ std over users for the third run of M4 on 10 users, whose
+zero track reaches 9.54.
+The training shuffle used M2 with one head and 4 users instead.
+Chance is 0.5\%.}
 \label{tab:controls}
 \begin{tabular}{@{}lll@{}}
 \toprule
@@ -271,10 +292,13 @@ Calibration label shuffle & labels of the 300 calibration trials & 4.88 $\pm$ 1.
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:controls} rules out three explanations.
-Accuracy does not come from the gallery or the adaptation steps alone, because removing the EEG gives chance.
-Accuracy depends on correct training pairs, because a consistent wrong pairing during training gives chance.
-Calibration gains require correct labels, because wrong labels push accuracy below the zero track.
+The controls in Table~\ref{tab:controls} rule out four explanations of the accuracy.
+Shuffling the gallery order at test time gives chance, so the scoring does not leak the correct image.
+Replacing the new user's EEG by noise gives chance, so the accuracy does not come from the gallery or the adaptation
+steps alone.
+Accuracy also depends on correct training pairs, as a consistent wrong pairing during training gives chance.
+Finally, wrong calibration labels push accuracy below the zero track, which shows that calibration gains require
+correct labels.
 
 \subsection{Labels, viewings and training users}
 
@@ -283,37 +307,42 @@ Calibration gains require correct labels, because wrong labels push accuracy bel
 \includegraphics[width=\linewidth]{figures/budget.pdf}
 \caption{\textbf{Labels, viewings and training users all raise accuracy, and users raise it at a steady rate per
 doubling.}
-Top-1 (\%), mean over held-out users with standard-error bars.
-(a)~Validation single trials against labelled trials $m$, $n=1000$, models M3 and M4, 10 users.
-(b)~Test accuracy of model M4 against viewings per query $k$.
-(c)~Validation single trials against training users $U$, for 4 held-out users with the same user subsets in every
-series.
+Each point is the Top-1 accuracy (\%) averaged over held-out users, with standard-error bars.
+(a)~Validation single-trial accuracy of models M3 and M4 against the number of labeled trials $m$, with $n=1000$,
+over 10 users.
+(b)~Test accuracy of model M4 against the number of viewings per query $k$.
+(c)~Validation single-trial accuracy against the number of training users $U$ for 4 held-out users, where every
+series uses the same user subsets.
 Exact values are in Appendix~\ref{app:tables}.}
 \label{fig:budget}
 \end{figure}
 
-Figure~\ref{fig:budget}a shows that the posterior helps from 30 labels on and that its gain over M3 does not shrink
-up to 1000 labels.
-The number of unlabelled trials matters little: from $n=50$ to $n=4000$ the zero track changes by less than 0.2
-points (Table~\ref{tab:ladder}).
-Figure~\ref{fig:budget}b shows that each extra viewing per query adds less than the previous one, and that labels help
-at every $k$.
+Figure~\ref{fig:budget}a shows that the posterior improves over M3 from 30 labels on, and its gain does not shrink up
+to 1000 labels.
+Unlike the number of labels, the number of unlabeled trials matters little, as the zero track changes by less than
+0.2 points between $n=50$ and $n=4000$ (Table~\ref{tab:ladder}).
+Each extra viewing per query adds less than the previous one, while labels help at every $k$
+(Figure~\ref{fig:budget}b).
 
-Figure~\ref{fig:budget}c is the basis of the cost case.
-Accuracy rises by a roughly constant amount per doubling of training users, with no sign of saturation at $U=9$, and
-the posterior's gain, measured by switching it off, does not depend on $U$.
-For model M2, a doubling of users is worth twice as much as a doubling of trials per user (Table~\ref{tab:scaling}).
-A recording budget should therefore buy more users, not longer sessions.
+The case for recording more users rests on Figure~\ref{fig:budget}c.
+Accuracy rises by a roughly constant amount with each doubling of training users and shows no sign of saturation at
+$U=9$.
+The posterior's gain, measured by switching it off in the cal300 track, shows no detectable trend with $U$ (last row of
+Table~\ref{tab:scaling}).
+For model M2, doubling the users is worth twice as much as doubling the trials per user (Table~\ref{tab:scaling}).
+Since both doublings cost the same recording time, a recording budget should buy more users instead of longer
+sessions.
 Extrapolating the fit, 18 and 36 training users would bring the same 4 held-out users to about 12.8\% and 14.7\% with
 one minute of calibration.
-Each THINGS-EEG2 user costs about 4.6 hours of image presentation.
+Each THINGS-EEG2 user costs about 4.6 hours of image presentation, that is, about 82{,}000 viewings of 0.2\,s.
 
 \begin{table}[t]
 \centering
 \small
 \caption{\textbf{Doubling the training users adds about 2 points, and doubling the trials per user adds about
-half that.} Slope of validation single-trial Top-1 (\%) per doubling, with bootstrap 95\% intervals over the 4 held-out
-users, from least-squares fits on $\log_2 U$ and, in the first row, also on $\log_2$ of the trials kept per user.}
+half that.} Each entry is the slope of validation single-trial Top-1 (\%) per doubling, from a least-squares fit on
+$\log_2 U$, with a bootstrap 95\% interval over the 4 held-out users.
+The fit in the first row also includes $\log_2$ of the trials kept per user.}
 \label{tab:scaling}
 \begin{tabular}{@{}lcc@{}}
 \toprule
@@ -330,18 +359,18 @@ M4, posterior on minus off & $-0.19$ [$-0.48$, 0.12] & \\
 
 \subsection{Consumer headset}
 
-Alljoined-1.6M \cite{xu2025alljoined} recorded 20 users on a 32-channel consumer headset with THINGS images.
+Alljoined-1.6M \cite{xu2025alljoined} recorded 20 users viewing THINGS images with a 32-channel consumer headset.
 We trained M4 on the 10 lab users using the 32 shared electrodes and evaluated it on all 20 consumer users without any
 consumer training data.
-We apply two corrections: clipping each consumer channel at 8 standard deviations, and shifting the recordings
-56\,ms earlier, the latency difference we measured between the two systems.
+To align the two systems, we clip each consumer channel at 8 standard deviations and shift the recordings 56\,ms
+earlier, which is the latency difference we measured between them.
 
 \begin{table}[h]
 \centering
 \small
 \caption{\textbf{Lab training transfers weakly to the consumer headset, and alignment matters more than calibration.}
-Model M4 trained on lab users only, Top-1 (\%), mean $\pm$ std over 20 consumer users.
-Track ``cal300, no posterior'' switches the posterior off in the same model.}
+Model M4 is trained on lab users only, and Top-1 (\%) is the mean $\pm$ std over 20 consumer users.
+The track ``cal300, no posterior'' switches the posterior off in the same model.}
 \label{tab:headset}
 \begin{tabular}{@{}llccc@{}}
 \toprule
@@ -356,39 +385,41 @@ clip + shift & cal300 & 1.37 $\pm$ 0.44 & 1.49 $\pm$ 0.74 & 10.15 $\pm$ 5.55 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:headset} shows that without alignment the decoder is near chance on single trials.
-Alignment raises single-trial accuracy by half or more and quadruples accuracy at $k=80$.
-Input calibration adds nothing on this headset, while the posterior adds a small amount on 14 of 20 users at $k=1$
-and 15 of 20 at $k=80$.
-Single-trial accuracy stays far below the lab, so a consumer product would likely need training users recorded on the
+Without alignment the decoder is near chance on single trials (Table~\ref{tab:headset}), and alignment raises
+single-trial accuracy by half or more and accuracy at $k=80$ three- to fourfold.
+Input calibration adds nothing on this headset, while the posterior adds a small amount for 14 of 20 users on
+validation single trials and for 15 of 20 at $k=80$.
+As single-trial accuracy stays far below the lab, a consumer product would likely need training users recorded on the
 consumer device.
-
 \subsection{Per-user results and failures}
 
-All 10 users gain from calibration with the posterior, but the spread between users is larger than any method
-difference (Table~\ref{tab:peruser}).
-The best user reaches more than twice the accuracy of the two weakest, and models M1 to M4 rank the users almost
-identically (Spearman correlation with M4 of 0.87 or more).
-Calibration does not close this gap, since the weakest users gain about as much from it as the others.
+All 10 users gain from calibration with the posterior, but the spread between users is larger than the differences
+among M2, M3 and M4 (Table~\ref{tab:peruser}).
+On validation single trials the best user reaches more than twice the accuracy of the two weakest, and models M1
+to M4 rank the users almost identically, with a Spearman correlation of 0.87 or more with M4.
+As the weakest users gain about as much from calibration as the others, calibration does not close this gap.
 
-Table~\ref{tab:negative} lists changes that did not help.
-Per-user input transforms richer than the spatial adapter did not help, nor did whitening at any stage, while the
-label-free offset in embedding space did.
-One explanation is that the released EEG is already noise-normalized per session, so users differ in what the trunk
-extracts, not in their sensor statistics.
-Training users from another dataset, recorded with a different protocol, lowered accuracy, so extra users must be
-recorded with the deployment protocol.
-Input hypernetworks trained on the backbone's own training users helped only as a starting point for calibration,
-and without labels their cost grew with the number of users.
-These users need no correction, since the backbone was fitted to them.
-Meta-training on out-of-sample users, as in model M4, removes this mismatch.
+Table~\ref{tab:negative} lists the changes that did not help.
+Per-user input transforms richer than the spatial adapter gave no gain, and neither did whitening at any stage,
+while recentering, a label-free offset in embedding space, did.
+One possible explanation is that the released EEG is already noise-normalized per session, so users differ in what
+the trunk extracts from it and not in their sensor statistics.
+Adding training users from another dataset, recorded with a different protocol, lowered accuracy, so additional
+training users need to be recorded with the deployment protocol.
+
+The input hypernetworks were trained on the backbone's own training users.
+Without labels, the one in M1 lost more accuracy the more training users there were, and the one trained jointly with
+the trunk lost accuracy on both tracks.
+As the backbone was fitted to its training users, their data need no correction, while the data of a new user do.
+Meta-training on out-of-sample users, as for the hypernetwork of M4, removes this mismatch.
 
 \begin{table}[t]
 \centering
 \small
-\caption{\textbf{Input-space corrections and data from another protocol did not help.}
-Paired change in validation single-trial Top-1 (points) against the model in the second column. Rows against M1
-use 3 development users and the mean of both tracks, and the other rows use 4 held-out users.}
+\caption{\textbf{Richer per-user corrections and data from another protocol did not help.}
+Each entry is the paired change in validation single-trial Top-1 (points) relative to the model in the ``Against''
+column. Rows against M1 use 3 development users and the mean of both tracks, while the other rows use 4 held-out
+users.}
 \label{tab:negative}
 \begin{tabular}{@{}llrr@{}}
 \toprule
@@ -408,63 +439,68 @@ Input hypernetwork of M1, trend per doubling of $U$ & M1 without it & $-0.58$ & 
 
 \section{Limitations}
 
-THINGS-EEG2 has 10 users, so every interval in this report rests on 10 or fewer independent units, and the user
-scaling fits use only 4 held-out users and extrapolate beyond $U=9$.
-The hypernetwork sets 11 hyperparameters.
-A hypernetwork that outputs per-user weights could not be tested, since
-meta-training sees only 9 users.
-Runs 1 and 2 of model M4 used the same training seed by mistake and differ only by GPU nondeterminism, while run 3 used
-another seed and gave the smallest posterior gain of the three.
-Unlabelled, calibration and query trials come from the same recording sessions, so the results do not cover
-a user who puts the headset on again on another day.
-Test single-trial numbers average over the first 20 of the 80 viewings per image.
+THINGS-EEG2 has only 10 users, so every interval in this report rests on 10 or fewer independent units.
+The user scaling fits use only 4 held-out users and extrapolate beyond $U=9$.
+The hypernetwork sets only 11 hyperparameters, and a hypernetwork that outputs the ridge maps $R_h$
+directly could not be tested, since meta-training sees only 9 users.
+Runs 1 and 2 of model M4 used the same training seed by mistake and differ only by GPU nondeterminism, while run 3
+used another seed and gave the smallest posterior gain of the three.
+The spread across the three runs therefore understates the variance across seeds, while the paired posterior gain,
+measured within each trained model, is not affected.
+As the unlabeled, calibration and query trials come from the same recording sessions, the results do not cover a
+user who puts the headset on again on another day.
 
 \section{Conclusion}
 
-A decoder trained on 9 users identifies the image behind a new user's single EEG trial at about 20 times chance
-after one minute of calibration.
-Most of this accuracy comes from intermediate vision-model features as targets, and a hypernetwork that tunes a
-closed-form per-user correction from the user's own data adds a reliable gain when labels exist.
-The clearest lever left is the number of training users, recorded with the deployment protocol and hardware.
+Most of the accuracy for a new user is already present without labels and comes from the shared backbone, whose
+largest gains came from intermediate vision-model features as targets.
+Per-user adaptation adds less, and a minute of labeled calibration is worth more than any amount of unlabeled data we
+tested.
+Hypernetworks helped only when labels existed, and on our best backbone only when meta-trained on users the backbone
+never saw.
+Since accuracy has not saturated at 9 training users, the next gain is most likely to come from recording more users
+with the deployment protocol and hardware.
 
 \section*{Contributions}
 \todo{Each member's contribution.}
 
 \section*{Reproduction}
 Code and logs are on branch \texttt{research/new-brain-adaptation}.
-The command below reruns the final model end to end and resumes after interruption.
+The first command below reruns the final model end to end and resumes after an interruption.
 It trains the backbones, meta-trains the hypernetworks, evaluates the controls and the label grid, and writes
-\texttt{docs/experiments/final\_results.md}.
-The second command redraws Figure~\ref{fig:budget}.
+\texttt{docs/experiments/final\_results.md}, while the second command redraws Figure~\ref{fig:budget}.
 \begin{quote}\small
 \verb|GPUS="0 1" bash scripts/reproduce_final.sh|\\
 \verb|python report/make_figures.py|
 \end{quote}
-Split seed 20261205, evaluation seed 20261208, training seed offset 2 for the third run of M4.
-Result files are \texttt{loso-<tag>-sub-XX.json} with tags \texttt{base} (M0), \texttt{R3L} (M1), \texttt{STACKc2}
-(M2), \texttt{STACKk} (M3), and \texttt{STACKkP}, \texttt{STACKkP-rep}, \texttt{STACKkP-final} (M4).
-
+We use split seed 20261205 and evaluation seed 20261208, and the third run of M4 offsets the training seed by 2.
+Result files are named \texttt{loso-<tag>-sub-XX.json}, with tags \texttt{base} (M0), \texttt{R3L} (M1),
+\texttt{STACKc2} (M2), \texttt{STACKk} (M3), and \texttt{STACKkP}, \texttt{STACKkP-rep}, \texttt{STACKkP-final} (M4).
 \begin{thebibliography}{99}\small
 \bibitem{balestriero2025lejepa} R.~Balestriero and Y.~LeCun.
 LeJEPA: provable and scalable self-supervised learning without the heuristics. arXiv:2511.08544, 2025.
 \bibitem{chen2024internvl} Z.~Chen et al.
-InternVL: scaling up vision foundation models and aligning for generic visual-linguistic tasks. CVPR, 2024.
+InternVL: scaling up vision foundation models and aligning for generic visual-linguistic tasks. In \emph{CVPR},
+pages 24185--24198, 2024.
 \bibitem{cherti2023openclip} M.~Cherti et al.
-Reproducible scaling laws for contrastive language-image learning. CVPR, 2023.
+Reproducible scaling laws for contrastive language-image learning. In \emph{CVPR}, pages 2818--2829, 2023.
 \bibitem{conneau2018word} A.~Conneau, G.~Lample, M.~Ranzato, L.~Denoyer, and H.~J\'egou.
-Word translation without parallel data. ICLR, 2018.
+Word translation without parallel data. In \emph{ICLR}, 2018.
 \bibitem{duong2023adaptive} L.~R.~Duong, E.~P.~Simoncelli, D.~B.~Chklovskii, and D.~Lipshutz.
-Adaptive whitening with fast gain modulation and slow synaptic plasticity. NeurIPS, 2023.
+Adaptive whitening with fast gain modulation and slow synaptic plasticity. In \emph{NeurIPS}, volume~36,
+pages 12518--12535, 2023.
 \bibitem{forest2026gala} P.~Forest, G.~Lioi, M.~Pham~Quyen, A.~Lamouroux, J.~Shi, and A.~Merlini.
 GALA: gallery-level alignment for real-life vision decoding from EEG. arXiv:2611.24206, 2026.
 \bibitem{forest2026sesame} P.~Forest, G.~Lioi, M.~Pham~Quyen, A.~Merlini, and J.~Shi.
 This person does not exist: synthetic-subject augmentation for cross-subject EEG decoding. arXiv:2612.12179, 2026.
 \bibitem{gifford2022things} A.~T.~Gifford, K.~Dwivedi, G.~Roig, and R.~M.~Cichy.
-A large and rich EEG dataset for modeling human visual object recognition. NeuroImage 264:119754, 2022.
-\bibitem{li2024atm} D.~Li, C.~Wei, S.~Li, J.~Zou, H.~Qin, and Q.~Liu.
-Visual decoding and reconstruction via EEG embeddings with guided diffusion. arXiv:2403.07721, 2024.
+A large and rich EEG dataset for modeling human visual object recognition. \emph{NeuroImage}, 264:119754, 2022.
+\bibitem{li2024atm} D.~Li, C.~Wei, S.~Li, J.~Zou, and Q.~Liu.
+Visual decoding and reconstruction via EEG embeddings with guided diffusion. In \emph{NeurIPS}, volume~37,
+pages 102822--102864, 2024.
 \bibitem{oquab2024dinov2} M.~Oquab et al.
-DINOv2: learning robust visual features without supervision. TMLR, 2024.
+DINOv2: learning robust visual features without supervision. \emph{Transactions on Machine Learning Research},
+2024.
 \bibitem{xu2025alljoined} J.~Xu, U.~Bruzadin~Nunes, W.~Jiang, S.~Ryther, J.~Pringle, P.~S.~Scotti, A.~Delorme, and
 R.~Kneeland. Alljoined-1.6M: a million-trial EEG-image dataset for evaluating affordable brain-computer interfaces.
 arXiv:2508.18571, 2025.
@@ -522,7 +558,7 @@ sub-10 & 15.32 & 17.63 & 16.25 & 11.36 & 12.89 & 53.2 & 58.8 \\
 \begin{table}[h]
 \centering
 \small
-\caption{Model M4, validation single-trial Top-1 (\%) over unlabelled trials $n$ and labelled trials $m$,
+\caption{Model M4, validation single-trial Top-1 (\%) over unlabeled trials $n$ and labeled trials $m$,
 mean over 10 users. Model M3 at $n=1000$ for comparison.}
 \label{tab:ladder}
 \begin{tabular}{@{}lccccc@{}}
