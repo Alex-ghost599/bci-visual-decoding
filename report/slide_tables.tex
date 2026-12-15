@@ -23,36 +23,36 @@ One model for all users + a small input adapter per user & 42.5 & 50.8\\
 \end{tabularx}\end{pg}
 %2 newuser
 \begin{pg}\begin{tabularx}{600pt}{@{}Xrr@{}}\toprule
-\h{Change, applied in order} & \h{No calibration} & \h{1 min calibration}\\\midrule
-ATM-S trained on the other 9 users & 4.2 & 4.6\\
-Mid-level image target, hubness correction, hypernetwork adapter & 7.6 & 9.7\\
-Several intermediate vision-layer targets, simulated extra users & 8.8 & 9.7\\
-Training on averages of 1--4 repetitions & 9.6 & 10.5\\
-\rowcolor{hl}\textbf{Per-user correction set by a hypernetwork} & \textbf{9.5} & \textbf{11.4}\\\bottomrule
+\h{Milestone (cumulative)} & \h{No calibration} & \h{300 calibration trials}\\\midrule
+M0\enspace ATM-S trained on the other 9 users & 3.4 & 3.7\\
+M1\enspace + mid-level image target, hubness correction, hypernetwork adapter & 6.5 & 7.8\\
+M2\enspace SESAME-style encoder: five intermediate vision-layer targets, simulated extra users & 7.3 & 8.1\\
+M3\enspace + back to training on averages of 1--4 repetitions & 8.1 & 9.0\\
+\rowcolor{hl}\textbf{M4\enspace + per-user correction set by a hypernetwork} & \textbf{8.0} & \textbf{9.5}\\\bottomrule
 \end{tabularx}\end{pg}
 %3 reps
 \begin{pg}\begin{tabularx}{222pt}{@{}Xrrr@{}}\toprule
 \h{Repetitions $k$} & \h{1} & \h{5} & \h{80}\\\midrule
-EEG per decision & 0.2\,s & 1\,s & 16\,s\\
+Stimulus per decision & 0.2\,s & 1\,s & 16\,s\\
 Top-1 (\%) & 9.5 & 27.3 & 50.9\\
 \rowcolor{hl}\textbf{Bits per minute} & \textbf{84} & \textbf{75} & \textbf{11}\\\bottomrule
 \end{tabularx}\end{pg}
 %4 works
-\begin{pg}\begin{tabularx}{278pt}{@{}Xr@{}}\toprule
+\begin{pg}\begin{tabularx}{300pt}{@{}Xr@{}}\toprule
 \h{Technique} & \h{Gain}\\\midrule
 Intermediate vision-layer targets & largest step\\
 Query-only hubness correction & +12 (known)\\
 Training on 1--4 averaged repetitions & +0.8\\
-Recentering on 10\,s of unlabeled EEG & free\\
-1 min calibration + per-user correction & +2.0\\
+Recentering on 17\,s of unlabeled EEG & +0.4\\
+300 calibration trials + per-user correction & +2.0\\
 Consumer headset: clip, shift 56\,ms & 0.85 $\to$ 1.28\\\bottomrule
 \end{tabularx}\end{pg}
 %5 ask
-\begin{pg}\begin{tabularx}{296pt}{@{}Xrrr@{}}\toprule
-\h{Training users} & \h{Recording} & \h{No calib.} & \h{1 min}\\\midrule
-9 (today) & 41\,h & 8.6 & 10.9\\
-18 & 82\,h & 10.6 & 12.9\\
-\rowcolor{hl}\textbf{36} & \textbf{164\,h} & \textbf{12.6} & \textbf{14.8}\\\bottomrule
+\begin{pg}\begin{tabularx}{340pt}{@{}Xrrr@{}}\toprule
+\h{Training users} & \h{Recording} & \h{No calib.} & \h{300 calib. trials}\\\midrule
+9 (today) & 87\,h & 8.5 & 10.8\\
+18 & 175\,h & 8.8--10.6 & 11.1--12.9\\
+\rowcolor{hl}\textbf{36} & \textbf{350\,h} & \textbf{9.1--12.7} & \textbf{11.4--14.8}\\\bottomrule
 \end{tabularx}\end{pg}
 %6 controls
 \begin{pg}\begin{tabularx}{600pt}{@{}p{180pt}Xr@{}}\toprule
@@ -73,27 +73,28 @@ CLIP, final embedding & 42.5\\
 \end{tabularx}\end{pg}
 %8 negative
 \begin{pg}\begin{tabularx}{600pt}{@{}Xlrr@{}}\toprule
-\h{Change} & \h{Against} & \h{No calib.} & \h{1 min}\\\midrule
+\h{Change} & \h{Against} & \h{No calib.} & \h{300 calib.}\\\midrule
 Spatial $\times$ temporal EEG adapter from a hypernetwork & M1 & \multicolumn{2}{r}{$-1.82$}\\
 Per-user unmixing to 16 / 32 sources & M1 & \multicolumn{2}{r}{$-1.89$ / $-1.54$}\\
 Adaptive gain whitening & M1 & \multicolumn{2}{r}{$+0.07$}\\
-Whitening of embeddings instead of recentering & M2 & $-0.19$ & $+0.12$\\
+Whitening of embeddings instead of recentering & SA1 & $-0.19$ & $+0.12$\\
 Isotropy regularizer per user & M2 & $-0.11$ & $+0.19$\\
 EEG hypernetwork trained jointly with the encoder & M2 & $-2.16$ & $-2.83$\\
+Conditioning on neighbouring images (shuffled: $-5.01$ / $-5.44$) & M2 & $-5.46$ & $-5.72$\\
 Adding 49 THINGS-EEG1 users to training & M2 & $-1.02$ & $-0.66$\\\bottomrule
 \end{tabularx}\end{pg}
 %9 method
 \begin{pg}\begin{minipage}{600pt}\setlength{\parskip}{6pt}
-For each target $h$, let $e_h$ be the new user's embedding and $u_h$ its mean over the user's unlabeled trials.
+For each target $h$, let $e_h$ be the new user's embedding and $u_h$ its mean over the user's unlabeled trials minus the mean training target.
 \[
 z=\frac{e_h-a\,u_h}{\lVert e_h-a\,u_h\rVert},\qquad
 y_h=\sigma_h z+z R_h,\qquad
 R_h=\bigl(Z^\top Z+\lambda_h I\bigr)^{-1}Z^\top\bigl(Q-\sigma_h Z\bigr),
 \]
-where $Z$ stacks the calibration trials' $z$ and $Q$ their images' target embeddings. Each candidate image $t$ gets the extra score
+where $Z$ stacks the calibration trials' $z$, $Q$ their images' target embeddings, and $\sigma_h$ is the least-squares scale of $Q$ on $Z$. Each candidate image $t$ gets the extra score
 \[
 \textstyle\sum_{h=1}^{5} w_h\cos\bigl(y_h,\,t_h\bigr).
 \]
-A hypernetwork (64 hidden units) predicts the 11 settings $a,\ \lambda_{1..5},\ w_{1..5}$ from summaries of the user's data: the amounts of data, embedding norms, and leave-one-out accuracy on the calibration trials. It is meta-trained on the other 9 users, encoded by models that never saw them (3000 steps; episodes with 50--4000 unlabeled and 0--1000 calibration trials). Without calibration it reduces to recentering with a learned strength $a$ and target weights $w_h$.
+A hypernetwork (two hidden layers of 64 units) predicts the 11 settings $a,\ \lambda_{1..5},\ w_{1..5}$ from 28 summaries of the user's data: amounts ($\log n$, $\log(m+1)$, $\log k$), embedding norms, and leave-one-out accuracy on the calibration trials at three ridge strengths. It is meta-trained on the other 9 users, each encoded by the model that held that user out: 3000 steps; episodes with 50--4000 unlabeled and 0--1000 calibration trials, single or averaged. Without calibration it reduces to recentering with a learned strength $a$ and target weights $w_h$.
 \end{minipage}\end{pg}
 \end{document}
