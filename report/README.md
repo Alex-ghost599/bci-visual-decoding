@@ -7,6 +7,9 @@
 | `slides_notes.tex`, `slides_notes.pdf` | The same slides with speaker notes and timings (7 min 00 s for the main talk) |
 | `make_figures.py` | Figure 1 of the report, from the result JSONs under `/workspace/data/bci/autoresearch` |
 | `make_slide_figures.py` | Slide charts (`figures/slide_*.pdf`), from numbers copied from the report (each with its source) and, for the signal and repetitions charts, from `/workspace/data/bci/data_nature/{ceiling,kcurve_stats}.json`; needs matplotlib and scipy |
+| `figs/fig_*.py`, `figs/style.py` | Report figures on the data (recording, signal, averaging, budget, sessions) → `figures/fig_*.pdf` |
+| `figures/arch_encoder.tex`, `arch_adapt.tex`, `arch_meta.tex` | TikZ architecture figures of the report (Figures 3-5): encoder and what M0-M4 change, per-user adaptation, cross-fitted meta-training; `figs/arch_*_test.tex` compile each alone |
+| `figs/overview/make_overview.py`, `render.py` | One-page visual overview (architecture changes, hypernetwork, calibration, meta-training) → `figures/overview.{png,pdf}`, plus the slide crops `figures/ov_*.png`; HTML/SVG rendered with Playwright and headless Chromium (`CHROME=<path> python render.py`) |
 | `check_style.py` | Style lint for `main.tex` |
 | `slide_tables.tex`, `slide_tables.pdf` | The slides' tables and method formulas, one per page, for the HTML version of the deck |
 | `render_slide_tables.py` | Renders those pages to `figures/table_*.png` (needs pymupdf) |
@@ -21,10 +24,12 @@ pdfLaTeX only; packages are standard (beamer, tikz, booktabs, tgheros).
 
 - Fill in the two names once, at the top of `slides.tex` (`\nameA`, `\nameB`).
 - The report's Contributions section is still a placeholder.
-- Direction 1's numbers (known user, slides 4 and 17) come from `docs/RESULTS.md` on `main`; Direction 2's and the
-  data analyses' (slides 5-13 and backup) from `main.tex`.
+- Direction 1's numbers (known user, slides 4, 19 and 20) come from `docs/RESULTS.md` on `main`; Direction 2's and the
+  data analyses' (slides 5-13 and the other backup slides) from `main.tex`.
+- Backup slides 15-18 explain the architecture: what M0-M4 change, the hypernetwork, calibration, meta-training.
 - Rebuild charts and tables after any change to the report's numbers: `python make_slide_figures.py`, then
-  `pdflatex slide_tables.tex && python render_slide_tables.py` for the HTML deck.
+  `pdflatex slide_tables.tex && python render_slide_tables.py` for the HTML deck, and
+  `python figs/overview/make_overview.py && python figs/overview/render.py` for the overview and its slide crops.
 - Test numbers (single trial) lead on the slides; validation numbers are in the footers. Say "about two minutes" or
   "300 calibration trials (1.7 min)", never "one minute of calibration".
 

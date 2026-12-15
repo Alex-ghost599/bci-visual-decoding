@@ -1,0 +1,19 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\begin{document}
+\newsavebox{\plbox}
+\sbox{\plbox}{\input{../figures/arch_adapt.tex}}
+\typeout{PLWIDTH=\the\wd\plbox\space LINEWIDTH=\the\linewidth\space PLHEIGHT=\the\ht\plbox+\the\dp\plbox}
+\begin{figure}[t]
+\centering
+\input{../figures/arch_adapt.tex}
+\caption{Pipeline test.}
+\end{figure}
+\noindent\rule{\linewidth}{0.4pt}
+\end{document}
