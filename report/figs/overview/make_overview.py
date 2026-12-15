@@ -64,12 +64,13 @@ class SVG:
             lx, ly = lpos
             self.text(lx, ly, label, size=lsize, color=color, anchor=lanchor)
 
-    def render(self):
+    def render(self, view=None):
+        y0, h = view if view else (0, self.h)
         markers = "".join(
             f'<marker id="{n}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
             f'<path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>'
             for n, c in (("a-ink", INK), ("a-blue", BLUE), ("a-orange", ORANGE), ("a-aqua", AQUA), ("a-red", RED), ("a-grey", GREY)))
-        return (f'<svg viewBox="0 0 {self.w} {self.h}" width="{self.w}" height="{self.h}" xmlns="http://www.w3.org/2000/svg">'
+        return (f'<svg viewBox="0 {y0} {self.w} {h}" width="{self.w}" height="{h}" xmlns="http://www.w3.org/2000/svg">'
                 f"<defs>{markers}</defs>" + "\n".join(self.items) + "</svg>")
 
 
@@ -123,7 +124,7 @@ def panel1():
 
 
 # ---------------------------------------------------------------- panel 2: what the hypernetwork is
-def panel2():
+def panel2(view=None):
     s = SVG(760, 800)
     s.text(380, 26, "g_ψ reads 28 numbers about the new user and returns 11 settings", size=18, color=MUTED)
     # inputs
@@ -173,11 +174,11 @@ def panel2():
                               "63 × 63 input transform (1.9 M parameters) and was trained together with the encoder.",
                               "g_ψ never touches the EEG or the encoder: it only sets 11 knobs of a closed-form correction."],
           "grey", size=15.5)
-    return s.render()
+    return s.render(view)
 
 
 # ---------------------------------------------------------------- panel 3: how it acts at calibration
-def panel3():
+def panel3(view=None):
     s = SVG(760, 800)
     s.text(380, 26, "one new user: seconds of compute, no gradient steps on the encoder", size=18, color=MUTED)
     s.box(14, 56, 220, 92, ["!unlabeled trials", "n = 50 (17 s) … 4000", "images unknown"], "orange", size=16)
@@ -225,11 +226,11 @@ def panel3():
     s.text(px(4) + 14, py(m4[-1]) + 18, "(M4)", size=14, color=ORANGE, anchor="start")
     s.text(px(4) + 14, py(m3[-1]) + 18, "(M3)", size=14, color=BLUE, anchor="start")
     s.text(px(3), py(m4[3]) - 26, "+1.0 at m = 300", size=15, color=ORANGE, weight=600)
-    return s.render()
+    return s.render(view)
 
 
 # ---------------------------------------------------------------- panel 4: how it is learnt
-def panel4():
+def panel4(view=None):
     s = SVG(760, 800)
     s.text(380, 26, "meta-trained once per held-out user u on the other 9, then frozen", size=18, color=MUTED)
     s.box(14, 66, 220, 118, ["!training user v", "one of the 9 users", "≠ u"], "white", size=16)
@@ -260,7 +261,7 @@ def panel4():
                               "hypernetwork trained jointly with the encoder on its own users, cost",
                               "2.2 / 2.8 points (no calibration / 300 labels)."],
           "red", size=15.5, dashed=True)
-    return s.render()
+    return s.render(view)
 
 
 CSS = """
@@ -311,5 +312,18 @@ def main():
     (HERE / "overview.html").write_text(page)
 
 
+CROPS = {  # slide crops of panels 2-4: (panel, y0, height) in SVG units
+    "ov_hyper": (panel2, 50, 605), "ov_calib_flow": (panel3, 44, 466), "ov_calib_chart": (panel3, 528, 266),
+    "ov_meta_flow": (panel4, 50, 512), "ov_meta_why": (panel4, 586, 206)}
+
+
+def crops():
+    divs = "".join(f'<div id="{k}" style="display:inline-block;background:#fff;padding:6px">{f(view=(y, h))}</div><br>'
+                   for k, (f, y, h) in CROPS.items())
+    (HERE / "crops.html").write_text(f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head>'
+                                     f'<body style="width:auto">{divs}</body></html>')
+
+
 if __name__ == "__main__":
     main()
+    crops()

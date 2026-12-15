@@ -16,6 +16,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage{tgheros}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{graphicx}
 \usepackage{etoolbox}
 \usepackage{tikz}
@@ -66,6 +67,8 @@
 % A coloured rule, a large figure and a short explanation.
 \newcommand{\stat}[3]{{\color{#1}\rule{\linewidth}{1pt}}\par\vspace{0.6mm}%
   {\color{#1}\normalsize\bfseries #2}\par\vspace{0.4mm}{\footnotesize\color{body}#3}\par\vspace{1.5mm}}
+\newcommand{\sstat}[3]{{\color{#1}\rule{\linewidth}{1pt}}\par\vspace{0.6mm}%
+  {\color{#1}\normalsize\bfseries #2}\par\vspace{0.3mm}{\scriptsize\color{body}#3\par}\vspace{1.6mm}}
 \newcommand{\hdr}[2]{{\color{#1}\bfseries #2}\par\vspace{1mm}}
 \newcommand{\term}[2]{\textbf{#1}\quad{\color{body}#2}\par\vspace{1.6mm}}
 \newcommand{\dark}{\setbeamercolor{background canvas}{bg=ink}\setbeamercolor{normal text}{fg=paper}%
@@ -457,27 +460,67 @@ Model selection used validation images only; the test set is reported. Three use
 one-target model, 4 users.}
 \end{frame}
 
-\begin{frame}{The per-user correction in one line}{BACKUP · METHOD}
-\small
-For each target $h$, with $e_h$ the user's embedding and $u_h$ its mean over the user's unlabeled trials minus the mean training target:
-\[
-z = \frac{e_h - a\,u_h}{\lVert e_h - a\,u_h\rVert},\qquad
-y_h = \sigma_h z + z R_h,\qquad
-R_h = (Z^\top Z + \lambda_h I)^{-1} Z^\top (Q - \sigma_h Z),
-\]
-where $Z$ stacks the calibration trials' $z$, $Q$ their images' target embeddings, and $\sigma_h$ is the least-squares scale of $Q$ on $Z$.
-The score adds $\sum_h w_h \cos(y_h, t_h)$ for each candidate image $t$.
-\par\vspace{2mm}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{1.2mm}
-\item The hypernetwork (two hidden layers of 64 units) predicts the 11 settings $a$, $\lambda_{1..5}$, $w_{1..5}$
-from 28 summaries of the user's data: amounts ($\log n$, $\log(m+1)$, $\log k$), embedding norms, and leave-one-out
-accuracy on the calibration trials at three ridge strengths.
-\item Meta-trained on the other 9 users, each encoded by the model that held that user out: 3000 steps; episodes
-with 50--4000 unlabeled and 0--1000 calibration trials, single or averaged.
-\item Without calibration it reduces to recentering with learned strength and target weights.
-\end{itemize}
-\src{Report, Section ``Method''.}
+\begin{frame}{What each model changed, M0 $\to$ M4}{BACKUP · ARCHITECTURE}
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\newcommand{\nw}{\cellcolor{blueM!12}}
+\newcommand{\nwo}{\cellcolor{hl}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash\color{muted}}p{0.08\textwidth}*{5}{>{\raggedright\arraybackslash}p{0.154\textwidth}}@{}}
+\toprule
+& \textbf{M0} ATM-S & \textbf{M1} + input hypernet & \textbf{M2} SESAME-style & \textbf{M3} 1--4 viewings & \textbf{M4} + per-user corr. \\
+\midrule
+trunk & 1 transformer block + temporal-spatial conv & \nw 4 transformer blocks & \nw back to 1 block & = & = (frozen at test) \\
+head $\to$ target & 1 head $\to$ final CLIP embedding & \nw + ResNet-50 mid-level head & \nw 5 heads $\to$ centred middle layers of 4 vision models & = & = \\
+training & 1--4-viewing averages; + reconstruction loss & \nw batches grouped by user & \nw 4-viewing averages; mixed + synthetic users & \nw random 1--4-viewing averages & = \\
+new user & 300 labels: input adapter $x{+}Wx{+}b$ & \nw EEG covariance $\to$ rank-8 input adapter, trained with the encoder; hubness corr. & \nw recentre on the user's mean; adapter $x{+}Ax$ & = & \nwo + closed-form ridge map per head; 11 settings from a hypernetwork \\
+\midrule
+Top-1 (\%) & 3.4 / 3.7 & 6.5 / 7.8 & 7.3 / 8.1 & 8.1 / 9.0 & \textbf{8.0 / 9.5} \\
+\bottomrule
+\end{tabular}
+\src{Shaded: changed relative to the model on the left; ``='': unchanged. Top-1: test set, new users, single trials, no calibration / 300 labels, mean of 10 held-out users. Report, Figure~3.}
+\end{frame}
+
+\begin{frame}{The hypernetwork sets 11 knobs, not a model}{BACKUP · HYPERNETWORK}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+\includegraphics[width=\linewidth]{ov_hyper}
+\end{column}
+\begin{column}{0.46\textwidth}
+\sstat{blueT}{28 numbers in, 11 out}{How much data the user gave, how far their embeddings sit from the training users', and how well their labels fit.}
+\sstat{orangeT}{$a$, $\lambda$, $w$}{How much offset to remove, how far to trust the user's labels, how much each head counts. 6,731 parameters.}
+\sstat{ink}{Not M1's hypernetwork}{M1 mapped EEG covariance to an input transform (1.9\,M parameters) and trained it with the encoder.}
+\end{column}
+\end{columns}
+\src{Report, Figure~4. $\lambda$ range $30e^{\pm3}$; the 15 leave-one-out accuracies are zero without labels.}
+\end{frame}
+
+\begin{frame}{A user's calibration is closed-form, in seconds}{BACKUP · HOW CALIBRATION WORKS}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{ov_calib_flow}
+\end{column}
+\begin{column}{0.42\textwidth}
+\includegraphics[width=\linewidth]{ov_calib_chart}
+\par\vspace{1mm}
+\sstat{orangeT}{+1.0 point at 300 labels}{over the input adapter alone, growing with more labels; no plateau at 1000.}
+\sstat{blueT}{No labels: recentre only}{50 unlabeled trials (17\,s) give +0.4 points for 8 of 10 users.}
+\end{column}
+\end{columns}
+\src{Validation images, new users, single trials, 1000 unlabeled trials in the chart. The input adapter still takes 50 gradient steps; the ridge map needs none.}
+\end{frame}
+
+\begin{frame}{Learnt on simulated new users, cross-fitted}{BACKUP · HOW THE HYPERNETWORK IS LEARNT}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\includegraphics[width=\linewidth]{ov_meta_flow}
+\end{column}
+\begin{column}{0.40\textwidth}
+\sstat{blueT}{Why cross-fit}{A backbone already fits its own training users, so their embeddings show no new-user shift. Each user is embedded by the backbone that never saw them.}
+\sstat{orangeT}{+0.97 over recentering}{for 10 of 10 users; tuning on the user's own labels gives +0.20, one pooled setting +0.23.}
+\sstat{ink}{In-sample failed}{An input hypernetwork trained with the encoder on its own users lost 2.2 / 2.8 points.}
+\end{column}
+\end{columns}
+\src{Report, Figure~5. Gains: validation single trials, 300 labels, 10 held-out users; the loss: no calibration / 300 labels, against M2.}
 \end{frame}
 
 \begin{frame}{Each step toward a product costs most of the accuracy}{BACKUP · WHAT WORKS NOW}

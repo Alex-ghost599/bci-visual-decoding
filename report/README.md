@@ -3,7 +3,7 @@
 | File | What it is |
 |---|---|
 | `main.tex`, `main.pdf` | Course report (Direction 2: new user, single trial; reproduction of ATM-S) |
-| `slides.tex`, `slides.pdf` | Defence slides: 13 slides for the 7-minute talk, then 7 backup slides for questions |
+| `slides.tex`, `slides.pdf` | Defence slides: 13 slides for the 7-minute talk, then 10 backup slides for questions (incl. architecture, hypernetwork, calibration, meta-training) |
 | `slides_notes.tex`, `slides_notes.pdf` | The same slides with speaker notes and timings (7 min 00 s for the main talk) |
 | `make_figures.py` | Figure 1 of the report, from the result JSONs under `/workspace/data/bci/autoresearch` |
 | `make_slide_figures.py` | Slide charts (`figures/slide_*.pdf`), from numbers copied from the report (each with its source) and, for the signal and repetitions charts, from `/workspace/data/bci/data_nature/{ceiling,kcurve_stats}.json`; needs matplotlib and scipy |

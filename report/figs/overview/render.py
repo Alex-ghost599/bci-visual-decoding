@@ -12,4 +12,8 @@ with sync_playwright() as p:
     pg.screenshot(path=str(OUT / "overview.png"), full_page=True)
     pg.pdf(path=str(OUT / "overview.pdf"), width="2400px", height=f"{h + 2}px", print_background=True, page_ranges="1")
     print("height", h)
+    pg2 = b.new_page(viewport={"width": 1000, "height": 800}, device_scale_factor=2)
+    pg2.goto((HERE / "crops.html").as_uri()); pg2.wait_for_timeout(500)
+    for el in pg2.query_selector_all("body > div"):
+        el.screenshot(path=str(OUT / f"{el.get_attribute('id')}.png"))
     b.close()
