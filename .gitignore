@@ -46,6 +46,10 @@
 !/report/figures/*.pdf
 !/report/figures/*.png
 !/report/figures/*.tex
+!/report/figures/icons/
+!/report/figures/icons/*.png
+!/report/figures/stim/
+!/report/figures/stim/*.jpg
 !/report/figs/
 !/report/figs/*.py
 !/report/figs/*.tex

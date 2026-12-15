@@ -3,9 +3,11 @@
 | File | What it is |
 |---|---|
 | `main.tex`, `main.pdf` | Course report (Direction 2: new user, single trial; reproduction of ATM-S) |
-| `slides.tex`, `slides.pdf` | Defence slides: 13 slides for the 7-minute talk, then 10 backup slides for questions (incl. architecture, hypernetwork, calibration, meta-training) |
-| `slides_notes.tex`, `slides_notes.pdf` | The same slides with speaker notes and timings (7 min 00 s for the main talk) |
+| `slides.tex`, `slides.pdf` | Defence talk: 10 slides, one message per slide, both approaches (known person: standard benchmark; new person: single trial), no backup slides; the previous 23-slide deck is in git history (commit 1984bce) |
+| `slides_notes.tex`, `slides_notes.pdf` | The same slides with speaker notes and timings (7 min) |
 | `make_figures.py` | Figure 1 of the report, from the result JSONs under `/workspace/data/bci/autoresearch` |
+| `make_talk_figures.py` | Talk charts `figures/talk_*.pdf`: known-person staircase and vision-target comparison, repetitions for both approaches, per-person new-person result |
+| `figures/stim/`, `figures/icons/` | Talk pictures: THINGS-EEG2 test images (THINGS database); OpenMoji icons (CC BY-SA 4.0, credited on the last slide) |
 | `make_slide_figures.py` | Slide charts (`figures/slide_*.pdf`), from numbers copied from the report (each with its source) and, for the signal and repetitions charts, from `/workspace/data/bci/data_nature/{ceiling,kcurve_stats}.json`; needs matplotlib and scipy |
 | `figs/fig_*.py`, `figs/style.py` | Report figures on the data (recording, signal, averaging, budget, sessions) → `figures/fig_*.pdf` |
 | `figures/arch_encoder.tex`, `arch_adapt.tex`, `arch_meta.tex` | TikZ architecture figures of the report (Figures 3-5): encoder and what M0-M4 change, per-user adaptation, cross-fitted meta-training; `figs/arch_*_test.tex` compile each alone |
@@ -24,9 +26,7 @@ pdfLaTeX only; packages are standard (beamer, tikz, booktabs, tgheros).
 
 - Fill in the two names once, at the top of `slides.tex` (`\nameA`, `\nameB`).
 - The report's Contributions section is still a placeholder.
-- Direction 1's numbers (known user, slides 4, 19 and 20) come from `docs/RESULTS.md` on `main`; Direction 2's and the
-  data analyses' (slides 5-13 and the other backup slides) from `main.tex`.
-- Backup slides 15-18 explain the architecture: what M0-M4 change, the hypernetwork, calibration, meta-training.
+- Known-person numbers (slides 4, 5, 8) come from `docs/RESULTS.md` on `main`; all others from `main.tex`.
 - Rebuild charts and tables after any change to the report's numbers: `python make_slide_figures.py`, then
   `pdflatex slide_tables.tex && python render_slide_tables.py` for the HTML deck, and
   `python figs/overview/make_overview.py && python figs/overview/render.py` for the overview and its slide crops.

@@ -1,625 +1,468 @@
-% Defence slides: 10 minutes per group, 7 for the talk and 3 for questions.
-% Build from report/: latexmk -pdf slides.tex   (or upload report/ to Overleaf and set slides.tex as main file)
-% Speaker notes with timings (main talk: 7:00): build slides_notes.tex.  Charts: python report/make_slide_figures.py
-% Numbers: report/main.tex (Direction 2 and the data analyses) and docs/RESULTS.md on branch main (Direction 1).
-% Test numbers (single trial, k = 1) lead; validation numbers go in the footers.
-% Time conventions: room time 0.346 s per presentation (300 calibration trials = 1.7 min, 1000 = 5.8 min,
-% 50 unlabeled trials = 17 s); stimulus time 0.2 s per presentation.
-%
-% Terms used throughout (defined on the "setup" slide):
-%   trial        one presentation of one image and the EEG that follows it;
-%   repetitions  trials of the same image averaged before decoding (k); single trial = 1 repetition;
-%   calibration  trials of a new user whose image the system knows because it showed them (labeled);
-%   unlabeled    a new user's EEG without knowing which image was shown.
+% Defence talk: 10 slides, one message per slide (sentence headline + visual evidence), about 7 minutes.
+% Two approaches, roughly equal time: the known person (standard benchmark, \nameA) and the new person (\nameB).
+% Build from report/: latexmk -pdf slides.tex   (speaker notes with timings: latexmk -pdf slides_notes.tex)
+% Charts: python make_slide_figures.py (signal chart) and python make_talk_figures.py (all talk_* charts).
+% Pictures: figures/stim/*.jpg are THINGS-EEG2 test images (THINGS database, Hebart et al., 2019);
+% figures/icons/*.png are OpenMoji icons (CC BY-SA 4.0, openmoji.org), credited on the last slide.
+% Numbers: docs/RESULTS.md on branch main (known person); report/main.tex (new person, data analyses).
+% No abbreviations for models or sections: models are named by what they do.
 \documentclass[aspectratio=169,10pt,xcolor=table]{beamer}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{tgheros}
+\usepackage{amsmath}
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{graphicx}
 \usepackage{etoolbox}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
 \graphicspath{{figures/}}
 
-% Fill in once; used on the title page and the two direction slides.
-\newcommand{\nameA}{[Name 1]} % Direction 1: known user (branch main)
-\newcommand{\nameB}{[Name 2]} % Direction 2: new user (branch research/new-brain-adaptation)
+% Fill in once.
+\newcommand{\nameA}{[Name 1]} % known person (branch main)
+\newcommand{\nameB}{[Name 2]} % new person (branch research/new-brain-adaptation)
 
 \ifdefined\shownotes\setbeameroption{show only notes}\fi
 
 \definecolor{ink}{HTML}{14213D}
 \definecolor{body}{HTML}{4A5568}
 \definecolor{muted}{HTML}{5F6B7A}
+\definecolor{faint}{HTML}{B4BCC8}
 \definecolor{paper}{HTML}{FBFBF8}
-\definecolor{paperB}{HTML}{EEF1F6}
 \definecolor{blueM}{HTML}{257DE0}
 \definecolor{orangeM}{HTML}{F47230}
 \definecolor{blueT}{HTML}{1D5FAE}
 \definecolor{orangeT}{HTML}{B5470F}
 \definecolor{hl}{HTML}{FDEBDD}
+\definecolor{hlb}{HTML}{E4EEFB}
 \definecolor{nightfg}{HTML}{C9D6EA}
 
 \setbeamercolor{normal text}{fg=ink,bg=paper}
 \setbeamercolor{background canvas}{bg=paper}
 \setbeamercolor{structure}{fg=blueT}
 \setbeamercolor{frametitle}{fg=ink}
-\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{itemize items}[circle]
 \setbeamersize{text margin left=9mm,text margin right=9mm}
 \setlength{\leftmargini}{1.2em}
 
-% Frame title with an eyebrow (the frame subtitle) above it.
+% Progress bar above every title, the current part highlighted; \setwho{...} names the presenter on the right.
+\newcommand{\curpart}{0}
+\newcommand{\talkpart}[1]{\gdef\curpart{#1}}
+\newcommand{\navitem}[2]{\ifnum\curpart=#1{\color{blueT}\bfseries #2}\else{\color{faint}#2}\fi}
+\newcommand{\navbar}{{\scriptsize\navitem{1}{TASK}\quad\navitem{2}{DATA}\quad\navitem{3}{KNOWN PERSON}\quad
+  \navitem{4}{NEW PERSON}\quad\navitem{5}{BOTH}\quad\navitem{6}{COST OF DATA}\quad\navitem{7}{CONCLUSION}}}
+\newcommand{\who}{}
+\newcommand{\setwho}[1]{\gdef\who{#1}}
 \setbeamertemplate{frametitle}{%
-  \vspace*{5mm}{\color{blueT}\scriptsize\bfseries\insertframesubtitle}\par\vspace{1.2mm}%
+  \vspace*{3mm}\navbar\hfill{\scriptsize\color{muted}\who}\par\vspace{1.2mm}%
   {\usebeamerfont{frametitle}\insertframetitle}\par\vspace{1mm}}
 
-% Source line and page number at the bottom of each frame; \src{...} sets the source for one frame.
+% Source line and page number at the bottom; \src{...} sets the source for one frame.
 \newcommand{\srctext}{}
 \newcommand{\src}[1]{\gdef\srctext{#1}}
 \BeforeBeginEnvironment{frame}{\gdef\srctext{}}
 \setbeamertemplate{footline}{%
   \hbox to\paperwidth{\hspace{9mm}\parbox[b]{0.84\paperwidth}{\color{muted}\tiny\srctext}%
-  \hfill{\color{muted}\tiny\insertframenumber}\hspace{9mm}}\vspace{3mm}}
+  \hfill{\color{muted}\tiny\insertframenumber\,/\,\inserttotalframenumber}\hspace{9mm}}\vspace{3mm}}
 
-% A coloured rule, a large figure and a short explanation.
-\newcommand{\stat}[3]{{\color{#1}\rule{\linewidth}{1pt}}\par\vspace{0.6mm}%
-  {\color{#1}\normalsize\bfseries #2}\par\vspace{0.4mm}{\footnotesize\color{body}#3}\par\vspace{1.5mm}}
-\newcommand{\sstat}[3]{{\color{#1}\rule{\linewidth}{1pt}}\par\vspace{0.6mm}%
-  {\color{#1}\normalsize\bfseries #2}\par\vspace{0.3mm}{\scriptsize\color{body}#3\par}\vspace{1.6mm}}
+\newcommand{\ic}[2][5mm]{\raisebox{-0.28\height}{\includegraphics[height=#1]{icons/#2}}}
+\newcommand{\istat}[4]{{\color{#2}\rule{\linewidth}{1pt}}\par\vspace{0.8mm}%
+  \ic[6mm]{#1}\enspace{\color{#2}\normalsize\bfseries #3}\par\vspace{0.4mm}{\footnotesize\color{body}#4}\par\vspace{1.6mm}}
 \newcommand{\hdr}[2]{{\color{#1}\bfseries #2}\par\vspace{1mm}}
-\newcommand{\term}[2]{\textbf{#1}\quad{\color{body}#2}\par\vspace{1.6mm}}
+\newcommand{\takeaway}[1]{\par\vfill{\color{orangeT}\bfseries #1}\par\vspace{2mm}}
 \newcommand{\dark}{\setbeamercolor{background canvas}{bg=ink}\setbeamercolor{normal text}{fg=paper}%
-  \setbeamercolor{frametitle}{fg=paper}\usebeamercolor[fg]{normal text}}
+  \usebeamercolor[fg]{normal text}}
 \tikzset{box/.style={draw=muted,rounded corners=2pt,fill=white,align=center,font=\scriptsize,
     inner sep=3pt,minimum height=9mm},
   hot/.style={box,draw=orangeM,fill=hl},
-  arr/.style={-{Stealth[length=2mm]},draw=muted,line width=0.7pt}}
+  cold/.style={box,draw=blueM,fill=hlb},
+  arr/.style={-{Stealth[length=2mm]},draw=muted,line width=0.7pt},
+  card/.style={draw=#1,rounded corners=3pt,line width=0.8pt,fill=white,inner sep=4pt}}
+
+% A schematic head seen from above with electrode rings; electrodes over the back of the head in orange.
+\newcommand{\head}[1][1]{%
+\begin{scope}[scale=#1]
+  \fill[white] (0,0) circle (0.62);
+  \draw[muted,line width=0.6pt] (-0.1,0.61) -- (0,0.74) -- (0.1,0.61);
+  \draw[muted,line width=0.6pt] (-0.61,0.1) arc[start angle=80,end angle=280,radius=0.1];
+  \draw[muted,line width=0.6pt] (0.61,0.1) arc[start angle=100,end angle=-100,radius=0.1];
+  \draw[muted,line width=0.7pt] (0,0) circle (0.62);
+  \foreach \r/\n in {0.18/6,0.36/12,0.53/18}{\foreach \i in {1,...,\n}{
+    \pgfmathsetmacro{\a}{360/\n*\i+90}
+    \pgfmathsetmacro{\yy}{\r*sin(\a)}
+    \ifdim\yy pt<-0.25pt\fill[orangeM] (\a:\r) circle (0.035);\else\fill[blueM!70] (\a:\r) circle (0.03);\fi}}
+  \fill[blueM!70] (0,0) circle (0.03);
+\end{scope}}
+% Four EEG-like traces of the given width and total height.
+\newcommand{\eegtraces}[2]{%
+\foreach \j/\ph in {0/0.3,1/1.7,2/2.9,3/4.1}{
+  \draw[blueM,line width=0.5pt] plot[domain=0:#1,samples=90,smooth]
+    (\x,{-\j*#2/3.5 + 0.06*sin(900*\x+\ph r) + 0.04*sin(2300*\x+2*\ph r) + 0.025*sin(4100*\x+3*\ph r)});}}
 
 \title{Which image is this person seeing?}
 \date{December 2026}
 
 \begin{document}
 
-%% ================================================================ 0 cover
+%% ============================================================ 1 title
 {\dark
-\begin{frame}[plain]
-\vspace*{8mm}
-{\color{nightfg}\scriptsize\bfseries COURSE PROJECT \,·\, BCI VISUAL DECODING \,·\, DECEMBER 2026}\par\vspace{5mm}
+\begin{frame}[plain,t]
+\begin{tikzpicture}[remember picture,overlay]
+\foreach \f [count=\i] in {elephant,banana,flamingo,sailboat,robot,strawberry,dalmatian,volleyball,cupcake,jeep}{
+  \node[inner sep=0,opacity=0.9] at ($(current page.north west)+(0.8*\i,-0.62)$)
+    {\includegraphics[width=7.4mm,height=7.4mm]{stim/\f}};}
+\node[inner sep=0] at ($(current page.north east)+(-2.0,-2.6)$) {\includegraphics[height=20mm]{icons/brain}};
+\end{tikzpicture}\par
+\vspace*{11mm}
+{\color{nightfg}\scriptsize\bfseries COURSE PROJECT \,·\, BRAIN--COMPUTER INTERFACES \,·\, DECEMBER 2026}\par\vspace{4mm}
 {\Huge\bfseries\color{paper} Which image is this person seeing?}\par\vspace{2mm}
-{\large\color{paper} Decoding it from one EEG trial of a person the model has never met}\par\vspace{8mm}
-{\color{nightfg} 3.7\% $\to$ 9.5\% Top-1 among 200 images on single test trials (chance 0.5\%)\\
-after about two minutes of calibration,\\ and a measured account of what a new user and a developer must pay.}\par\vfill
-{\color{nightfg}\small \nameA{} \,·\, \nameB}\par\vspace{6mm}
-\note{10 s. We started from a course benchmark and ended with a company's question: what does it take to
-decode what a new person sees from one trial, and what does it cost?}
-\end{frame}
-}
-
-%% ================================================================ 1 setup
-\begin{frame}{The setup: one EEG trial, 200 candidate images}{1 · THE TASK AND THE TERMS WE USE}
-\begin{center}
-\begin{tikzpicture}[node distance=4mm]
-\node[box] (img) {Image on screen\\100\,ms, then 100\,ms blank};
-\node[box,right=of img] (eeg) {EEG trial\\63 channels $\times$ 1\,s};
-\node[box,right=of eeg] (enc) {EEG encoder};
-\node[box,right=of enc] (cmp) {Compare with 200\\candidate images,\\embedded by a vision model};
-\node[hot,right=of cmp] (rank) {Rank them:\\is the shown\\image first?};
-\draw[arr] (img) -- (eeg); \draw[arr] (eeg) -- (enc); \draw[arr] (enc) -- (cmp); \draw[arr] (cmp) -- (rank);
-\end{tikzpicture}
-\end{center}
-\vspace{1mm}
+{\large\color{paper} Decoding images from EEG, for a person the model knows and for one it has never seen}\par\vspace{8mm}
 \begin{columns}[T]
-\begin{column}{0.49\textwidth}
-\footnotesize
-\term{Trial}{one presentation of one image and the 1\,s of EEG after it. Images stream at 5 per second.}
-\term{Repetitions ($k$)}{trials of the same image averaged before decoding. Averaging cuts noise but takes
-$k$ times longer. Single trial: $k = 1$.}
-\term{Top-1}{share of queries whose correct image ranks first among 200; chance is 0.5\%.}
-\end{column}
-\begin{column}{0.49\textwidth}
-\footnotesize
-\term{Known / new user}{the model was trained on this person's EEG, or has never seen it.}
-\term{Calibration trials}{a new user's trials of images shown on purpose, so the answer is known (labeled).
-300 trials take 1.7\,min in the room.}
-\term{Unlabeled trials}{a new user's EEG without knowing the image. 50 trials take 17\,s.}
-\end{column}
-\end{columns}
-\src{THINGS-EEG2 (Gifford et al., 2022): 10 users, each recorded in 4 sessions, usually on 2 days, about 10\,h per user;
-training images stored 4 times each, 200 test images 80 times each.}
-\note{40 s. One slide of vocabulary, so the rest is clear. A person watches images at five per second while we
-record EEG. One image and the second of EEG after it is a trial. We encode the trial and rank 200 candidate images;
-Top-1 is how often the right one comes first, and chance is half a percent. Averaging repetitions of the same image
-is the standard way to cut noise. Calibration trials are images we show a new user on purpose, so we know the
-answer: 300 of them take under two minutes. Unlabeled trials carry no answer, but fifty take seventeen seconds.}
-\end{frame}
-
-%% ================================================================ 2 problems
-\begin{frame}{The baseline's 25\% hides the hard part}{2 · WHAT IS WRONG WITH THE BASELINE}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\hdr{blueT}{How it is evaluated}
-\small
-\begin{itemize}\setlength{\itemsep}{1.6mm}
-\item The reference code picks the epoch on the test set.
-\item Queries average 80 repetitions, 16\,s of EEG per image. A single trial gives 8.3\%.
-\item One model per user. A new user gets 3.4\% from a single trial.
-\item A correction that peeks at other test queries adds 10 points.
-\end{itemize}
-\end{column}
-\begin{column}{0.48\textwidth}
-\hdr{orangeT}{What it assumes}
-\small
-\begin{itemize}\setlength{\itemsep}{1.6mm}
-\item The target is CLIP's final embedding; early EEG (peak at 100--120\,ms) follows mid-level features better.
-\item It trains on averages of 4 repetitions, but use is single-trial.
-\item Users differ, yet nothing adapts to a new one.
-\end{itemize}
-\end{column}
-\end{columns}
-\vfill
-{\footnotesize\color{muted} Our reproduction of ATM-S (NeurIPS 2024): 25.2\% Top-1, known user, 80 repetitions
-(published: 28.6\%), with the epoch picked on held-out training images, not on the test set.}
-\src{Single-trial number: known user, our run; new-user number: leave-one-user-out over the 10 users.}
-\note{35 s. We reproduced the baseline at 25 percent, but look at the setting: the same person in training and
-test, sixteen seconds of EEG per image, and an epoch chosen on the test set. On a single trial of a new user the
-same model gives 3.4 percent. And it matches EEG to CLIP's final, semantic embedding, while early EEG follows
-mid-level vision.}
-\end{frame}
-
-%% ================================================================ 3 within (Direction 1)
-\begin{frame}{Known user: 25\% $\to$ 61\% Top-1 at 80 repetitions}{3 · OUR SOLUTIONS \,·\, DIRECTION 1 (\nameA)}
-\small
-\begin{tabular}{@{}p{0.60\textwidth}rr@{}}
-\toprule
-Change, applied in order & Top-1 & + hubness correction \\
-\midrule
-ATM-S baseline & 25.2 & 37.3 \\
-Better recipe, 1--4 averaged repetitions, user-token fix & 38.6 & 47.8 \\
-One model for all users + a small input adapter per user & 42.5 & 50.8 \\
-\rowcolor{hl}\textbf{Target: intermediate CLIP block, not final embedding} & \textbf{49.0} & \textbf{60.7} \\
-\bottomrule
-\end{tabular}
-\par\vspace{5mm}
-The gain holds on a second split of the images (61.3), and shuffled EEG--image pairs fall to chance (0.5).
-\src{Test set: 200 images, 80 repetitions per query, mean of 10 users. The hubness correction uses only the query
-itself and the training data, never other test queries.}
-\note{30 s. Direction one keeps the course setting and fixes the training. The largest single change is the
-target: an intermediate CLIP block instead of the final embedding. The correction in the last column is one a live
-system can use.}
-\end{frame}
-
-%% ================================================================ 4 newuser (Direction 2)
-\begin{frame}{New user, single trial: 3.7\% $\to$ 9.5\%}{3 · OUR SOLUTIONS \,·\, DIRECTION 2 (\nameB)}
-\footnotesize
-\begin{tabular}{@{}p{0.66\textwidth}rr@{}}
-\toprule
-Milestone (cumulative) & \shortstack[r]{No\\calibration} & \shortstack[r]{300 calibration\\trials} \\
-\midrule
-M0\enspace ATM-S trained on the other 9 users & 3.4 & 3.7 \\
-M1\enspace + mid-level image target, hubness correction, hypernetwork adapter & 6.5 & 7.8 \\
-M2\enspace SESAME-style encoder: five intermediate vision-layer targets, simulated extra users & 7.3 & 8.1 \\
-M3\enspace + back to training on averages of 1--4 repetitions & 8.1 & 9.0 \\
-\rowcolor{hl}\textbf{M4\enspace + per-user correction set by a hypernetwork} & \textbf{8.0} & \textbf{9.5} \\
-\bottomrule
-\end{tabular}
-\par\vspace{4mm}
-\small Every one of the 10 held-out users improves over M0 (paired tests, Holm $p = 0.008$). The per-user correction adds
-+0.55 points [0.33, 0.76] for 9 of 10 users. Rows are milestones, not one-change ablations.
-\src{Each user held out in turn; test set, single trials, mean of 10 users. Validation: 4.6 $\to$ 11.4. Three
-users never used in development: 8.3 and 9.3.}
-\note{40 s. Direction two asks the deployment question: a person the model never saw, a single trial, and a couple
-of minutes of calibration. These are test numbers, so we start low: 3.7 percent. The milestones are cumulative, not
-one-change ablations. The big steps are the mid-level targets and the encoder; the last row is the per-user
-correction, which I will explain in a moment. Every one of the ten held-out users improves.}
-\end{frame}
-
-%% ================================================================ 5 lesson
-{\dark
-\begin{frame}[plain]
-\vspace*{14mm}
-{\color{nightfg}\scriptsize\bfseries WHAT BOTH DIRECTIONS FOUND}\par\vspace{5mm}
-{\LARGE\bfseries\color{paper} Match EEG to the middle of a vision model,\\ not to its final embedding}\par
-\vspace{7mm}
-{\color{nightfg} Known user: an intermediate CLIP block added 6.5 points.\\
-New user: the largest step came from a mid-level image target.}
-\note{10 s. Two independent directions found the same lever: EEG carries mid-level visual information, so
-intermediate vision-model layers are the better target.}
-\end{frame}
-}
-
-%% ================================================================ 6 signal
-\begin{frame}{One trial carries 0.2\% image signal, early and posterior}{4 · WHAT THE DATA PREDICT}
-\begin{columns}[T]
-\begin{column}{0.50\textwidth}
-\includegraphics[width=\linewidth]{slide_signal}
-\end{column}
-\begin{column}{0.44\textwidth}
-\stat{blueT}{0.21\%}{of a single trial's variance is image-specific (signal-to-noise $\approx$ 1/535).}
-\stat{orangeT}{100--200\,ms, posterior}{Starts at 60--80\,ms, peaks at 100--120\,ms. Hiding 17 posterior
-channels costs our model 89\% of its accuracy; 17 frontal channels, nothing.}
-\stat{ink}{$\approx$ half}{Our new-user model reaches 0.54 of a within-user template reference (20.1\% Top-1 on
-single trials).}
-\end{column}
-\end{columns}
-\src{Chart and reference: within-user template matching, test trials, mean of 10 users; occlusion: our model, validation single trials. We registered 26 predictions about the data
-before testing them; 17 hold.}
-\note{35 s. Before more methods, what do the data allow? Only 0.2 percent of a single trial's variance is about the
-image: a signal-to-noise ratio of one in 535. The information arrives early, peaking at 100 to 120 milliseconds, and
-sits over the back of the head: hide those channels and our model loses almost everything. A simple within-user
-template sets a reference, and our new-user model reaches about half of it.}
-\end{frame}
-
-%% ================================================================ 7 reps
-\begin{frame}{Averaging removes trial noise, not decoder error}{4 · WHAT THE DATA PREDICT \,·\, REPETITIONS}
-\begin{columns}[T]
-\begin{column}{0.52\textwidth}
-\includegraphics[width=\linewidth]{slide_reps}
-\end{column}
-\begin{column}{0.44\textwidth}
-\footnotesize
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-Repetitions & 1 & 5 & 80 \\
-\midrule
-Stimulus per decision & 0.2\,s & 1\,s & 16\,s \\
-Top-1 (\%) & 9.5 & 27.3 & 50.9 \\
-Bits per minute & 84 & 75 & 11 \\
-\bottomrule
-\end{tabular}
-\par\vspace{2.5mm}
-\stat{orangeT}{$k^* \approx 3.6$}{After 3--4 repetitions the decoder's own error dominates: $1/d'^2 = a/k + b$
-fits every user without calibration and 9 of 10 with it ($R^2 \ge 0.95$).}
-\stat{ink}{Gains fade with $k$}{The per-user correction adds +0.55 at $k = 1$ and +0.05 at $k = 80$:
-80-repetition benchmarks cannot rank single-trial methods.}
-\end{column}
-\end{columns}
-\src{New users, test set, mean of 10 users; k-curve runs with 1000 unlabeled trials (the report's main table: 50.7 at $k = 80$). Bits per minute: Wolpaw rate for a 200-way choice at 5 trials per second; at room time (0.35\,s per presentation) about 40\% lower, same ranking.}
-\note{40 s. Repetitions are the usual answer to EEG noise. If averaging only removed noise, accuracy would follow
-the grey curve. It does not: a simple model, one over d-prime squared equals a over k plus b, fits nearly every user, and
-after three or four repetitions the decoder's own error dominates. Information per minute is highest for single
-trials. Two more lessons: gains measured at 80 repetitions shrink to almost nothing, so those benchmarks cannot rank
-single-trial methods; and repetitions need the same image shown again, which an interface can arrange but natural
-viewing cannot.}
-\end{frame}
-
-%% ================================================================ 8 adapt
-\begin{frame}{Learn to adapt once, then adapt each user in seconds}{4 · HOW ADAPTATION WORKS AND WHY IT SCALES}
-\vspace*{-1mm}{\centering
-\begin{tikzpicture}[node distance=3mm and 4mm,box/.append style={minimum height=8mm,inner sep=2pt}]
-\node[font=\scriptsize\bfseries,color=blueT,anchor=west] (l1) at (0,0) {ONCE, ON TRAINING USERS};
-\node[box,below=1.5mm of l1.south west,anchor=north west] (tu) {Training users\\(today 9)};
-\node[box,right=of tu] (bb) {Shared EEG encoder\\trained on all of them};
-\node[box,right=of bb] (ep) {Simulated new users:\\held-out training users with\\random amounts of data};
-\node[hot,right=of ep] (hn) {Hypernetwork learns:\\a user's data $\to$\\per-user settings};
-\draw[arr] (tu) -- (bb); \draw[arr] (bb) -- (ep); \draw[arr] (ep) -- (hn);
-\node[font=\scriptsize\bfseries,color=orangeT,anchor=north west] (l2) at ([yshift=-3mm]tu.south west)
-  {EACH NEW USER, IN SECONDS};
-\node[box,below=1.5mm of l2.south west,anchor=north west] (nu) {New user:\\17\,s unlabeled\\+ 1.7\,min calibration};
-\node[hot,right=of nu] (hn2) {Hypernetwork};
-\node[box,right=of hn2] (st) {11 per-user\\settings};
-\node[box,right=of st] (fx) {Closed-form correction\\of the embeddings};
-\node[box,right=of fx] (dec) {Decoder for\\this user};
-\draw[arr] (nu) -- (hn2); \draw[arr] (hn2) -- (st); \draw[arr] (st) -- (fx); \draw[arr] (fx) -- (dec);
-\draw[arr,dashed] (hn.south) -- (hn2.north);
-\end{tikzpicture}\par}
-\vspace{0mm}
-\begin{columns}[T]
-\begin{column}{0.30\textwidth}
-\stat{blueT}{Adapt the embedding}{Richer per-user transforms of the raw EEG failed: 300 labels cannot fit them at SNR 1/535. Only a small linear input adapter survives.}
-\end{column}
-\begin{column}{0.36\textwidth}
-\stat{orangeT}{Learn the settings across users}{+0.97 points over recentering for 10 of 10 users; tuning on the
-user's own labels gives +0.20, one pooled setting +0.23.}
-\end{column}
-\begin{column}{0.30\textwidth}
-\stat{ink}{What it learns}{Mostly how strongly to correct and which targets to trust, given the amounts of data
-(76\%); adapting to the user's own statistics adds +0.17.}
-\end{column}
-\end{columns}
-\src{Validation single trials, 4000 unlabeled + 300 calibration trials, 10 held-out users; 50 unlabeled trials (17\,s) give the same accuracy (11.42 vs 11.41).}
-\note{40 s. How adaptation works. Once, on the training users, we train a shared encoder and then a small
-hypernetwork that sees a held-out user's data and learns which per-user settings decode them best. For a new user it
-reads their unlabeled and calibration trials and outputs eleven settings; a closed-form correction of the embeddings
-does the rest, without retraining. Richer adaptations of the raw EEG never worked: at this noise level, 300 labels cannot fit them. Learning the settings across users beats tuning them on the user's own labels, mostly because it learns how
-much to trust a given amount of data.}
-\end{frame}
-
-%% ================================================================ 9 calib
-\begin{frame}{A new user needs about two minutes of calibration}{5 · WHAT A NEW USER MUST GIVE}
-\begin{columns}[T]
-\begin{column}{0.56\textwidth}
-\includegraphics[width=\linewidth]{slide_labels}
-\end{column}
-\begin{column}{0.38\textwidth}
-\stat{blueT}{17\,s}{of unlabeled EEG (50 trials) give +0.4 points for 8 of 10 users; 200 trials give most of the
-gain.}
-\stat{orangeT}{+2.3 points}{from 300 calibration trials (1.7\,min): about a doubling of training users.}
-\stat{ink}{No plateau}{at 1000 trials (5.8\,min); the correction leads from 30 calibration trials on.}
-\end{column}
-\end{columns}
-\src{New users, single trials, validation images, 1000 unlabeled trials, mean of 10 held-out users.}
-\note{30 s. What a new user must give. Unlabeled data saturate almost at once: seventeen seconds already help eight
-of ten users. Calibration keeps paying: 300 trials, under two minutes in the room, add 2.3 points, as much as
-doubling the training users, and there is no plateau at six minutes.}
-\end{frame}
-
-%% ================================================================ 10 sessions
-\begin{frame}{Calibrate once per user, not once per day}{5 · WHAT A NEW USER MUST GIVE \,·\, HOW OFTEN}
-\begin{columns}[T]
-\begin{column}{0.54\textwidth}
-\vspace{4mm}
-\includegraphics[width=\linewidth]{slide_sessions}
-\end{column}
-\begin{column}{0.40\textwidth}
-\stat{blueT}{0.05\%}{of the variation in a user's offset is between days; 93.5\% is between users.}
-\stat{orangeT}{$-0.01$ to $-0.34$ points}{when calibration comes from the other recording day; the full model
-keeps 87--95\% of its gain.}
-\stat{ink}{Session, not day}{Calibration from another session on the same day loses as much ($-0.31$ vs
-$-0.34$).}
-\end{column}
-\end{columns}
-\src{THINGS-EEG2 days are 1--6 days apart; the release whitens each session; transfer losses: post hoc controlled
-comparison, validation single trials, 10 users.}
-\note{35 s. How often must a user calibrate? We split the variation in a user's embedding offset: nearly all of it
-is between users, a little between sessions, and almost none between days. Calibrating on one day and decoding on
-the other costs at most a third of a point, and a different session on the same day costs as much. So calibration
-is per user, not per day, at least within one recording campaign.}
-\end{frame}
-
-%% ================================================================ 11 scale
-\begin{frame}{Each doubling of training users adds about 2 points}{5 · WHAT TRAINING DATA WE NEED}
-\begin{columns}[T]
-\begin{column}{0.56\textwidth}
-\includegraphics[width=\linewidth]{slide_users}
-\end{column}
-\begin{column}{0.38\textwidth}
-\stat{orangeT}{+2.0 points per doubling}{[1.3, 2.6], with or without calibration, from 2 to 9 users.}
-\stat{blueT}{Shape unknown past 9}{A saturating curve fits as well: at 36 users, 9--13\% without and 11--15\% with
-calibration.}
-\stat{ink}{More users $>$ longer sessions}{Doubling users +1.6, doubling trials per user +0.8. Another protocol's
-users $-1.0$.}
-\end{column}
-\end{columns}
-\src{4 held-out users, validation single trials, same user subsets at every size. Dashed: log-linear fit; dotted:
-saturating fit.}
-\note{35 s. What training data do we need? From two to nine users, each doubling adds about two points, with or
-without calibration. But a saturating curve fits these four points just as well, so past nine users the shape is
-unknown: at 36 users the forecast is 9 to 13 percent without calibration. For the same recording time, more people
-beat longer sessions, and users from another protocol hurt.}
-\end{frame}
-
-%% ================================================================ 12 ask
-{\setbeamercolor{background canvas}{bg=paperB}
-\begin{frame}{To show that it scales, we need more users}{5 · OUR REQUEST}
-\begin{columns}[T]
-\begin{column}{0.50\textwidth}
-\hdr{ink}{Forecast Top-1, new user, single trial (validation, 4 users)}
-\vspace{-0.8mm}{\scriptsize\color{muted} log-linear / saturating fit}\par\vspace{1mm}
-\footnotesize
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-Training users & Recording & No calib. & \shortstack[r]{300 calib.\\trials} \\
-\midrule
-9 (today) & 87\,h & 8.5 & 10.8 \\
-18 & 175\,h & 8.8--10.6 & 11.1--12.9 \\
-\rowcolor{hl}\textbf{36} & \textbf{350\,h} & \textbf{9.1--12.7} & \textbf{11.4--14.8} \\
-\bottomrule
-\end{tabular}
-\par\vspace{2mm}
-{\scriptsize\color{muted} Same 4 users and measure as the scaling slide; on the 10-user test set today is 9.5 (baseline 3.7). Recording: 9.7\,h in the lab per user (THINGS-EEG2 protocol).}
-\end{column}
-\begin{column}{0.44\textwidth}
-\hdr{orangeT}{We ask for}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{0.6mm}
-\item EEG of 36+ users on one device and protocol;
-\item or access to an existing multi-user dataset recorded that way.
-\end{itemize}
-\vspace{1.5mm}
-\hdr{blueT}{It would show}
-\begin{itemize}\setlength{\itemsep}{0.6mm}
-\item which curve holds past 9 users;
-\item whether the hypernetwork adapts more per user when it learns from more users;
-\item whether one calibration lasts weeks, not only days.
-\end{itemize}
-\end{column}
-\end{columns}
-\vfill
-{\color{orangeT}\bfseries A new user costs minutes; a training user costs about 10 hours in the lab over two days.\\
-The method and code are ready; the missing piece is users.}\par\vspace{2mm}
-\src{Forecasts extrapolate fits on validation single trials of 4 held-out users; the two fits agree up to 9 users and disagree beyond.}
-\note{40 s. Our request. Today a new user gets 9.5 percent on a single test trial after under two minutes of
-calibration, from a 3.7 percent baseline. A new user costs minutes; a training user costs about ten hours in the lab. On the four users we used for scaling, today's 10.8 percent would become 11 to 15 percent with 36 training users, 350 hours of recording, and only such data can
-tell which curve is right, whether the hypernetwork learns to adapt more, and whether one calibration lasts for
-weeks. The method and code are ready; the missing piece is users. Thank you.}
-\end{frame}
-}
-
-%% ================================================================ Backup
-\appendix
-
-\begin{frame}{The accuracy comes from correctly paired EEG}{BACKUP · CONTROLS}
-\small
-\begin{tabular}{@{}p{0.34\textwidth}p{0.40\textwidth}r@{}}
-\toprule
-Control & What changes & Top-1 (\%) \\
-\midrule
-Pairing shuffle & order of the candidate images at test time & 0.55--0.57 \\
-No EEG & new user's EEG replaced by noise & 0.40--0.46 \\
-Training shuffle & EEG--image pairs in training & 0.29--0.32 \\
-Calibration shuffle & images of the 300 calibration trials & 4.88 \\
-Reference: no calibration & & 9.54 \\
-\bottomrule
-\end{tabular}
-\par\vspace{4mm}
-Model selection used validation images only; the test set is reported. Three users were never development or gate users; two late decisions used validation accuracy over all 10 users.
-\src{Final model (third run), new users, validation single trials, 10 held-out users; training shuffle: an earlier
-one-target model, 4 users.}
-\end{frame}
-
-\begin{frame}{What each model changed, M0 $\to$ M4}{BACKUP · ARCHITECTURE}
-\scriptsize
-\renewcommand{\arraystretch}{1.25}
-\newcommand{\nw}{\cellcolor{blueM!12}}
-\newcommand{\nwo}{\cellcolor{hl}}
-\begin{tabular}{@{}>{\raggedright\arraybackslash\color{muted}}p{0.08\textwidth}*{5}{>{\raggedright\arraybackslash}p{0.154\textwidth}}@{}}
-\toprule
-& \textbf{M0} ATM-S & \textbf{M1} + input hypernet & \textbf{M2} SESAME-style & \textbf{M3} 1--4 viewings & \textbf{M4} + per-user corr. \\
-\midrule
-trunk & 1 transformer block + temporal-spatial conv & \nw 4 transformer blocks & \nw back to 1 block & = & = (frozen at test) \\
-head $\to$ target & 1 head $\to$ final CLIP embedding & \nw + ResNet-50 mid-level head & \nw 5 heads $\to$ centred middle layers of 4 vision models & = & = \\
-training & 1--4-viewing averages; + reconstruction loss & \nw batches grouped by user & \nw 4-viewing averages; mixed + synthetic users & \nw random 1--4-viewing averages & = \\
-new user & 300 labels: input adapter $x{+}Wx{+}b$ & \nw EEG covariance $\to$ rank-8 input adapter, trained with the encoder; hubness corr. & \nw recentre on the user's mean; adapter $x{+}Ax$ & = & \nwo + closed-form ridge map per head; 11 settings from a hypernetwork \\
-\midrule
-Top-1 (\%) & 3.4 / 3.7 & 6.5 / 7.8 & 7.3 / 8.1 & 8.1 / 9.0 & \textbf{8.0 / 9.5} \\
-\bottomrule
-\end{tabular}
-\src{Shaded: changed relative to the model on the left; ``='': unchanged. Top-1: test set, new users, single trials, no calibration / 300 labels, mean of 10 held-out users. Report, Figure~3.}
-\end{frame}
-
-\begin{frame}{The hypernetwork sets 11 knobs, not a model}{BACKUP · HYPERNETWORK}
-\begin{columns}[T]
-\begin{column}{0.50\textwidth}
-\includegraphics[width=\linewidth]{ov_hyper}
+\begin{column}{0.46\textwidth}
+{\color{nightfg}\ic{bust}\enspace\textbf{Known person}, standard benchmark\\[1mm]
+25\% $\to$ \textbf{61\%} correct among 200 images}
 \end{column}
 \begin{column}{0.46\textwidth}
-\sstat{blueT}{28 numbers in, 11 out}{How much data the user gave, how far their embeddings sit from the training users', and how well their labels fit.}
-\sstat{orangeT}{$a$, $\lambda$, $w$}{How much offset to remove, how far to trust the user's labels, how much each head counts. 6,731 parameters.}
-\sstat{ink}{Not M1's hypernetwork}{M1 mapped EEG covariance to an input transform (1.9\,M parameters) and trained it with the encoder.}
+{\color{nightfg}\ic{new}\enspace\textbf{New person}, one trial\\[1mm]
+3.7\% $\to$ \textbf{9.5\%}, after two minutes of calibration}
 \end{column}
 \end{columns}
-\src{Report, Figure~4. $\lambda$ range $30e^{\pm3}$; the 15 leave-one-out accuracies are zero without labels.}
+\vfill
+{\color{nightfg}\small \nameA{} \,·\, \nameB}\par\vspace{7mm}
+\note{0:00--0:15. Can we tell which image a person is looking at from their EEG? We took two routes. One improves
+the standard benchmark, a person the model was trained on, from 25 to 61 percent. The other decodes a person the model
+has never seen, from a single trial.}
+\end{frame}
+}
+
+%% ============================================================ 2 task
+\talkpart{1}
+\begin{frame}{The task: from the EEG after one image, pick that image out of 200}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\foreach \f/\dx in {strawberry/0.36,robot/0.24,sailboat/0.12,elephant/0}{
+  \node[inner sep=0,draw=white,line width=0.6pt] at (\dx,-\dx) {\includegraphics[width=11mm,height=11mm]{stim/\f}};}
+\node[font=\scriptsize,align=center,color=body] at (0.2,-1.15) {5 images per second\\(100\,ms each)};
+\draw[arr] (1.0,0) -- (1.6,0);
+\begin{scope}[shift={(2.35,0)}]\head[1.05]\end{scope}
+\node[font=\scriptsize,align=center,color=body] at (2.35,-1.15) {63 electrodes};
+\draw[arr] (3.15,0) -- (3.7,0);
+\begin{scope}[shift={(3.8,0.45)}]\eegtraces{1.5}{1.1}\end{scope}
+\node[font=\scriptsize,align=center,color=body] at (4.55,-1.15) {1\,s of EEG = one \textbf{trial}};
+\draw[arr] (5.45,0) -- (5.95,0);
+\node[trapezium,trapezium angle=70,shape border rotate=270,draw=blueM,fill=hlb,minimum width=1.2cm,
+  minimum height=1.1cm,font=\scriptsize,align=center] (enc) at (6.75,0) {EEG\\encoder};
+\draw[arr] (7.4,0) -- (7.95,0);
+\foreach \f [count=\i from 0] in {banana,cat,flamingo,elephant,jeep,cupcake,dalmatian,volleyball}{
+  \pgfmathtruncatemacro{\c}{mod(\i,4)}\pgfmathtruncatemacro{\r}{\i/4}
+  \node[inner sep=0] (g\i) at (8.45+\c*0.82,0.42-\r*0.84) {\includegraphics[width=7.4mm,height=7.4mm]{stim/\f}};}
+\draw[orangeM,line width=1.6pt] ($(g3.south west)+(-0.04,-0.04)$) rectangle ($(g3.north east)+(0.04,0.04)$);
+\node[font=\scriptsize,color=muted] at (9.7,-1.15) {\dots\ 200 candidate images};
+\node[anchor=west] at (11.45,0.45) {\includegraphics[height=7mm]{icons/trophy}};
+\node[anchor=west,font=\scriptsize\bfseries,color=orangeT,align=left] at (11.35,-0.3) {ranked\\first?};
+\end{tikzpicture}
+\par\vspace{3mm}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\begin{tikzpicture}\node[card=blueM,text width=0.93\linewidth,font=\footnotesize]{%
+\ic[7mm]{bust}\enspace{\color{blueT}\bfseries Known person \,·\, standard benchmark}\\[1mm]
+The model was trained on this person. Each decision averages \textbf{80 repetitions} of the image (16\,s).
+\hfill{\color{muted}\nameA}};\end{tikzpicture}
+\end{column}
+\begin{column}{0.47\textwidth}
+\begin{tikzpicture}\node[card=orangeM,text width=0.93\linewidth,font=\footnotesize]{%
+\ic[7mm]{new}\enspace{\color{orangeT}\bfseries New person \,·\, deployment}\\[1mm]
+The model has never seen this person. Each decision uses \textbf{one trial} (0.2\,s).
+\hfill{\color{muted}\nameB}};\end{tikzpicture}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\textbf{Top-1 accuracy}: how often the shown image is ranked first. Chance: 1 in 200 = 0.5\%.}
+\src{Data: THINGS-EEG2 (Gifford et al., 2022): 10 people, 16{,}540 training images seen 4 times each, 200 test images
+seen 80 times each. Pictures: THINGS test images.}
+\note{0:15--1:05. The task. A person watches images at five per second while we record EEG from 63 electrodes. One
+second of EEG after an image is a trial. An encoder turns it into a vector, and we rank 200 candidate images; Top-1 is
+how often the right one comes first, chance is half a percent. We took two routes. The standard benchmark: a person
+the model was trained on, averaging 80 repetitions of each image. And the deployment case: a new person, one trial.}
 \end{frame}
 
-\begin{frame}{A user's calibration is closed-form, in seconds}{BACKUP · HOW CALIBRATION WORKS}
+%% ============================================================ 3 data
+\talkpart{2}
+\begin{frame}{One trial carries very little image information: 0.2\% of its variance}
 \begin{columns}[T]
-\begin{column}{0.54\textwidth}
-\includegraphics[width=\linewidth]{ov_calib_flow}
+\begin{column}{0.52\textwidth}
+\includegraphics[width=\linewidth]{slide_signal}
 \end{column}
 \begin{column}{0.42\textwidth}
-\includegraphics[width=\linewidth]{ov_calib_chart}
-\par\vspace{1mm}
-\sstat{orangeT}{+1.0 point at 300 labels}{over the input adapter alone, growing with more labels; no plateau at 1000.}
-\sstat{blueT}{No labels: recentre only}{50 unlabeled trials (17\,s) give +0.4 points for 8 of 10 users.}
+\istat{magnifier}{blueT}{0.21\% of the variance}{is specific to the image: a signal-to-noise ratio of about 1 to 535.}
+\istat{stopwatch}{orangeT}{100--200\,ms, back of the head}{Hiding 17 posterior channels removes 89\% of the
+new-person decoder's accuracy; hiding 17 frontal ones, nothing.}
+\istat{repeat}{ink}{Averaging is the usual fix}{The benchmark averages 80 repetitions; a deployed system cannot.}
 \end{column}
 \end{columns}
-\src{Validation images, new users, single trials, 1000 unlabeled trials in the chart. The input adapter still takes 50 gradient steps; the ridge map needs none.}
+\src{Chart: template matching within each person in 20-ms windows, test trials, mean of 10 people. Signal share:
+covariance between repeated viewings of the same image.}
+\note{1:05--1:40. What do the data allow? Only 0.2 percent of a trial's variance is about the image. The information
+arrives early, peaks at about 100 milliseconds, and sits over the back of the head, which is why the benchmark
+averages 80 repetitions. Both routes fight this noise in different ways.}
 \end{frame}
 
-\begin{frame}{Learnt on simulated new users, cross-fitted}{BACKUP · HOW THE HYPERNETWORK IS LEARNT}
+%% ============================================================ 4 known person: progression
+\talkpart{3}
+\setwho{\nameA}
+\begin{frame}{Known person: four changes take the benchmark from 25\% to 61\%}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\linewidth]{talk_staircase}
+\end{column}
+\begin{column}{0.41\textwidth}
+\istat{wrench}{blueT}{Better training recipe: +13.4}{Train on averages of 1--4 repetitions, each image once per batch,
+learning-rate warm-up, an extra regression loss.}
+\istat{people}{blueT}{One model for all people: +3.9}{Train jointly on all 10 people, then fine-tune per person
+with a small per-person input adapter.}
+\istat{target}{orangeT}{Target and scoring: +18.2}{Next slide.}
+\end{column}
+\end{columns}
+\src{Test images, 80 repetitions per decision, mean of 10 people; training epochs chosen on held-out training
+images (the published code chooses them on the test set). Baseline: ATM-S (Li et al., NeurIPS 2024), published 28.6\%.}
+\note{1:40--2:25. The first route keeps the standard benchmark and fixes the training. We reproduced the ATM-S
+baseline at 25 percent, choosing epochs without the test set. A better training recipe adds thirteen points, notably
+training on averages of one to four repetitions instead of all four. Training one model on all ten people adds four
+more. The biggest jump comes from what the EEG is matched to, and how candidates are scored.}
+\end{frame}
+
+%% ============================================================ 5 known person: middle layer
+\setwho{\nameA}
+\begin{frame}{Known person: matching EEG to a middle layer of CLIP is the largest single gain}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[inner sep=0] (im) at (0,0) {\includegraphics[width=11mm]{stim/elephant}};
+\foreach \i in {0,...,7}{
+  \pgfmathsetmacro{\xx}{1.0+\i*0.42}
+  \ifnum\i=4 \fill[orangeM] (\xx,-0.6) rectangle ++(0.3,1.2);
+  \else\fill[blueM!35] (\xx,-0.6) rectangle ++(0.3,1.2);\fi}
+\draw[arr] (0.6,0) -- (0.95,0);
+\node[font=\tiny,color=muted] at (2.5,0.8) {32 blocks of CLIP's image encoder};
+\draw[arr,orangeM] (2.83,-0.62) -- (2.83,-1.1);
+\node[font=\scriptsize,align=center,color=orangeT] at (2.83,-1.45)
+  {\textbf{4th block from the end}: shapes, parts, textures};
+\draw[arr] (4.25,0) -- (4.6,0);
+\node[font=\scriptsize,align=center,color=blueT,anchor=west] at (4.55,0) {final\\embedding:\\``elephant''};
+\end{tikzpicture}
+\par\vspace{3mm}
+\includegraphics[width=0.95\linewidth]{talk_teachers}
+\end{column}
+\begin{column}{0.48\textwidth}
+\istat{bulb}{orangeT}{Why the middle? +6.5}{EEG at 100--200\,ms reflects mid-level vision; the final embedding
+is semantic.}
+\istat{key}{blueT}{Hubness correction: +11.7}{Candidates close to every query are down-weighted, using held-out EEG,
+never other test queries.}
+\istat{dice}{ink}{Checks}{Second image split: 61.3\%. Shuffled pairs: 0.6\%.}
+\end{column}
+\end{columns}
+\src{Test images, 80 repetitions per decision, mean of 10 people; all targets trained with the same recipe. CLIP
+ViT-H/14 (OpenCLIP), mean patch token of the block. Results: docs/RESULTS.md on branch main.}
+\note{2:25--3:10. The single largest change: the target. The baseline matches EEG to CLIP's final, semantic embedding.
+Early EEG looks more like mid-level vision, so we match it to the fourth block from the end, and gain six and a half
+points; other vision models and blurred images do worse. Then scoring: some candidates are close to everything, and
+correcting for them, using only held-out EEG, adds twelve points. It holds on a second split, and shuffled pairs fall
+to chance.}
+\end{frame}
+
+%% ============================================================ 6 new person: method
+\talkpart{4}
+\setwho{\nameB}
+\begin{frame}{New person: adapted in seconds, without retraining the encoder}
+\vspace*{-1mm}{\centering
+\begin{tikzpicture}[node distance=3mm and 4.5mm,box/.append style={minimum height=11mm,inner sep=2.5pt}]
+\node[font=\scriptsize\bfseries,color=blueT,anchor=west] (l1) at (0,0) {\ic[4mm]{people}\; ONCE, ON THE 9 TRAINING PEOPLE};
+\node[cold,below=1.5mm of l1.south west,anchor=north west,text width=41mm] (enc)
+  {\textbf{Shared EEG encoder}\\outputs matched to middle layers\\of four vision models};
+\node[cold,right=of enc,text width=41mm] (sim)
+  {\textbf{Simulated new people}\\each training person embedded by\\an encoder that never saw them};
+\node[hot,right=of sim,text width=41mm] (hn)
+  {\textbf{Hypernetwork} (6.7k parameters)\\a person's data summary\\$\to$ 11 correction settings};
+\draw[arr] (enc) -- (sim); \draw[arr] (sim) -- (hn);
+\node[font=\scriptsize\bfseries,color=orangeT,anchor=north west] (l2) at ([yshift=-3mm]enc.south west)
+  {\ic[4mm]{new}\; FOR EACH NEW PERSON, IN SECONDS};
+\node[box,below=1.5mm of l2.south west,anchor=north west,text width=41mm] (u)
+  {\textbf{17\,s of unlabeled EEG}\\subtract the person's mean\\embedding offset};
+\node[box,right=of u,text width=41mm] (l)
+  {\textbf{1.7\,min of calibration}\\300 trials of known images\\$\to$ closed-form ridge correction};
+\node[hot,right=of l,text width=41mm] (dec)
+  {\textbf{Decoder for this person}\\strength set by the hypernetwork;\\encoder unchanged};
+\draw[arr] (u) -- (l); \draw[arr] (l) -- (dec);
+\draw[arr,dashed] (hn.south) -- (dec.north);
+\end{tikzpicture}\par}
+\vspace{2mm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\footnotesize
+Ridge correction of an embedding $z$ (calibration embeddings $Z$, image targets $Q$):
+\[
+y = \sigma z + zR,\qquad R=(Z^{\top}Z+\lambda I)^{-1}Z^{\top}(Q-\sigma Z)
+\]
+\end{column}
+\begin{column}{0.46\textwidth}
+\footnotesize
+\hdr{orangeT}{\ic{puzzle}\enspace Why learn the settings across people?}
+Tuned on the person's own 300 labels: +0.2 points. Learned across simulated new people: +1.0, for 10 of 10.
+\end{column}
+\end{columns}
+\src{Gains over mean-offset removal alone: validation images, single trials, 10 people held out in turn. Encoder
+follows SESAME (Forest et al., 2026). Richer per-person transforms of the raw EEG overfit and lost 1.5--1.9 points.}
+\note{3:10--4:00. The second route: a person the model never saw. Once, on nine training people, we train a shared
+encoder, again matched to middle layers of vision models. Then we simulate new people: each training person is
+embedded by an encoder that never saw them, and a small hypernetwork learns which correction settings work. For a real
+new person, seventeen seconds of unlabeled EEG give their mean offset, and under two minutes of calibration give a
+closed-form ridge correction whose strength the hypernetwork sets. No gradient step on the encoder.}
+\end{frame}
+
+%% ============================================================ 7 new person: result
+\setwho{\nameB}
+\begin{frame}{New person: every one improves, 3.7\% $\to$ 9.5\% Top-1 from a single trial}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+\includegraphics[width=\linewidth]{talk_peruser}
+\end{column}
+\begin{column}{0.46\textwidth}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.78\linewidth}r@{}}
+\toprule
+Step (cumulative) & Top-1 (\%) \\
+\midrule
+Baseline (trained on the other 9 people) & 3.7 \\
+Shared encoder, middle-layer targets & 8.1 \\
+Train on averages of 1--4 repetitions & 9.0 \\
+\rowcolor{hl}\textbf{Hypernetwork-set correction} & \textbf{9.5} \\
+\bottomrule
+\end{tabular}
+\par\vspace{3mm}
+\istat{trophy}{blueT}{10 of 10 people improve}{Holm-corrected $p = 0.008$. No calibration at all: 3.4\% $\to$ 8.0\%.}
+\istat{dice}{ink}{Controls at chance}{Shuffled pairs or noise instead of EEG: 0.3--0.6\%.}
+\end{column}
+\end{columns}
+\src{Test images (never used for selection), single trials, 300 calibration trials, 10 people held out in turn;
+final model: mean of 3 runs. Validation images: 4.6\% $\to$ 11.4\%.}
+\note{4:00--4:40. The result on test images, single trials, a person the model never saw: from 3.7 to 9.5 percent,
+with chance at 0.5. Every one of the ten people improves. The largest step is, again, the middle-layer targets; the
+per-person correction adds the last half point without retraining. Shuffling the pairs or replacing the EEG by noise
+brings accuracy to chance.}
+\end{frame}
+
+%% ============================================================ 8 both: repetitions
+\talkpart{5}\setwho{}
+\begin{frame}{Averaging cannot replace a better decoder: its error stays after about 4 repetitions}
+\begin{columns}[T]
+\begin{column}{0.53\textwidth}
+\includegraphics[width=\linewidth]{talk_reps}
+\end{column}
+\begin{column}{0.42\textwidth}
+\footnotesize
+Separability $d'$ of the correct image, $k$ repetitions:
+\[
+\frac{1}{d'^2} = \underbrace{\frac{a}{k}}_{\text{trial noise}} + \underbrace{b}_{\text{decoder error}}
+\]
+\istat{ruler}{orangeT}{Fits 19 of 20 curves}{($R^2 \ge 0.95$). After about 4 repetitions the decoder, not the
+noise, limits accuracy.}
+\istat{rocket}{blueT}{One trial beats the baseline's known person}{Ours on a new person: 9.5\%. Baseline on a
+known person: 8.3\%.}
+\end{column}
+\end{columns}
+\src{Test images, mean of 10 people. Orange: our new-person decoder with 300 calibration trials and the fitted curve;
+blue: ATM-S on a known person; grey: what noise averaging alone would predict from the single-trial accuracy.}
+\note{4:40--5:25. Repetitions connect the two routes. If averaging only removed noise, accuracy would follow the grey
+curve. It does not: a two-term model fits nearly every person, and after about four repetitions the decoder's own error
+dominates. So a better decoder matters more than more repetitions: on a single trial, our decoder on a person it never
+saw already beats the baseline on a person it was trained on.}
+\end{frame}
+
+%% ============================================================ 9 cost
+\talkpart{6}\setwho{}
+\begin{frame}{A new person costs minutes; a training person costs ten hours}
 \begin{columns}[T]
 \begin{column}{0.56\textwidth}
-\includegraphics[width=\linewidth]{ov_meta_flow}
-\end{column}
-\begin{column}{0.40\textwidth}
-\sstat{blueT}{Why cross-fit}{A backbone already fits its own training users, so their embeddings show no new-user shift. Each user is embedded by the backbone that never saw them.}
-\sstat{orangeT}{+0.97 over recentering}{for 10 of 10 users; tuning on the user's own labels gives +0.20, one pooled setting +0.23.}
-\sstat{ink}{In-sample failed}{An input hypernetwork trained with the encoder on its own users lost 2.2 / 2.8 points.}
-\end{column}
-\end{columns}
-\src{Report, Figure~5. Gains: validation single trials, 300 labels, 10 held-out users; the loss: no calibration / 300 labels, against M2.}
-\end{frame}
-
-\begin{frame}{Each step toward a product costs most of the accuracy}{BACKUP · WHAT WORKS NOW}
-\begin{columns}[T]
-\begin{column}{0.44\textwidth}
-\includegraphics[width=\linewidth]{slide_ladder}
-\end{column}
-\begin{column}{0.53\textwidth}
-\hdr{ink}{What works now}
 \footnotesize
-\begin{tabular}{@{}p{0.70\linewidth}r@{}}
-Intermediate vision-layer targets & largest step \\
-Query-only hubness correction & +12 (known) \\
-Training on 1--4 averaged repetitions & +0.8 \\
-Recentering on 17\,s of unlabeled EEG & +0.4 \\
-300 calibration trials + per-user correction & +2.0 \\
-Consumer headset: clip, shift 56\,ms & 0.85 $\to$ 1.28 \\
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.36\linewidth}rr@{}}
+\toprule
+& Data & Lab time & Top-1 gain \\
+\midrule
+\ic[4.5mm]{stopwatch} & 50 unlabeled trials & 17\,s & +0.4 \\
+\ic[4.5mm]{stopwatch} & 300 calibration trials & 1.7\,min & +2.0 \\
+\ic[4.5mm]{stopwatch} & 1000 calibration trials & 5.8\,min & +3.0 \\
+\ic[4.5mm]{recycle} & recalibrate on another day & not needed & $\le$ 0.34 \\
+\rowcolor{hl}\ic[4.5mm]{hourglass} & \textbf{one more training person} & \textbf{9.7\,h} & \textbf{+2.0 / doubling} \\
+\bottomrule
 \end{tabular}
 \par\vspace{2mm}
-{\color{muted} Did not help: richer per-user transforms of raw EEG, whitening, users from another protocol.}
+{\scriptsize\color{body}Priced from the recordings' timestamps: 0.35\,s of lab time per image shown (41\% of a run has
+no image on screen). Cap preparation is not recorded and not included.}
 \end{column}
-\end{columns}
-\src{Chart: test Top-1; known user: Direction 1 with query-only hubness correction; new users: 300 calibration trials; consumer headset: our lab model on 20
-Alljoined-1.6M users. Gains: Top-1 points, validation single trials unless stated.}
-\end{frame}
-
-\begin{frame}{Direction 1: what drives the known-user gain}{BACKUP · DIRECTION 1}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\hdr{blueT}{Which image target}
-\small
-\begin{tabular}{@{}lr@{}}
-\toprule
-Target & Top-1 (\%) \\
-\midrule
-DINOv2, CLS token & 31.2 \\
-CLIP on blurred images & 39.8 \\
-CLIP, final embedding & 42.5 \\
-\rowcolor{hl}CLIP, block $-4$, mean patch token & 49.0 \\
-\bottomrule
-\end{tabular}
-\end{column}
-\begin{column}{0.48\textwidth}
-\hdr{orangeT}{How many repetitions}
-\small
-\begin{itemize}\setlength{\itemsep}{1.6mm}
-\item Single trial: 8.3\% (ATM-S baseline).
-\item 20 repetitions keep 92.6\% of the 80-repetition score; 40 keep 97.6\%.
-\item A hubness correction using other test queries: 49.0 $\to$ 75.3 (60.7 with the query-only one), not usable live.
-\item Channel subsets and time windows did not help.
-\end{itemize}
-\end{column}
-\end{columns}
-\src{Known user, test set, 200 images, mean of 10 users; 80 repetitions per query unless stated.}
-\end{frame}
-
-\begin{frame}{Richer per-user corrections did not help}{BACKUP · NEGATIVE RESULTS}
+\begin{column}{0.40\textwidth}
+\hdr{ink}{\ic{chart}\enspace Estimate: more training people}
 \footnotesize
-\begin{tabular}{@{}p{0.58\textwidth}lrr@{}}
+\begin{tabular}{@{}lrr@{}}
 \toprule
-Change & Against & No calib. & 300 calib. \\
+People & Lab time & Top-1 (\%) \\
 \midrule
-Spatial $\times$ temporal EEG adapter from a hypernetwork & M1 & \multicolumn{2}{r}{$-1.82$} \\
-Per-user unmixing to 16 / 32 sources & M1 & \multicolumn{2}{r}{$-1.89$ / $-1.54$} \\
-Adaptive gain whitening & M1 & \multicolumn{2}{r}{$+0.07$} \\
-Whitening of embeddings instead of recentering & SA1 & $-0.19$ & $+0.12$ \\
-Isotropy regularizer per user & M2 & $-0.11$ & $+0.19$ \\
-EEG hypernetwork trained jointly with the encoder & M2 & $-2.16$ & $-2.83$ \\
-Conditioning on neighbouring images (shuffled: $-5.01$ / $-5.44$) & M2 & $-5.46$ & $-5.72$ \\
-Adding 49 THINGS-EEG1 users to training & M2 & $-1.02$ & $-0.66$ \\
+9 (today) & 87\,h & 10.8 \\
+18 & 175\,h & 11.1--12.9 \\
+\rowcolor{hl}\textbf{36} & \textbf{350\,h} & \textbf{11.4--14.8} \\
 \bottomrule
 \end{tabular}
-\src{Paired change in validation single-trial Top-1 (points). M1, M2: rows of the Direction 2 table; SA1:
-one-target predecessor of M2. Rows against M1: 3 development users, mean of both columns; others: 4 held-out
-users.}
+\par\vspace{2mm}
+{\scriptsize\color{body}Range: a saturating and a log-linear fit; both fit 2--9 people and disagree beyond.}
+\par\vspace{2mm}
+\istat{money}{orangeT}{The expensive part}{is training people, not the new person.}
+\end{column}
+\end{columns}
+\src{New person, validation images, single trials. Calibration gains over unlabeled data alone; the day row is the
+loss when calibration comes from another day. Training-people rows and forecast: 4 held-out people, 300 calibration
+trials. THINGS-EEG2: 4 sessions of 2.4\,h on 2 days per person.}
+\note{5:25--6:15. What does the data cost? We priced every resource from the recordings' timestamps. For a new person
+everything is cheap: seventeen seconds of unlabeled EEG, under two minutes of calibration for two points, and no
+recalibration on another day. The expensive resource is the developer's: each training person is almost ten hours in
+the lab, and each doubling of training people adds about two points. With 36 people, 350 lab hours, we forecast 11 to
+15 percent; only that data can say which curve holds.}
 \end{frame}
 
-\begin{frame}{What these results do not show yet}{BACKUP · LIMITATIONS}
-\small
-\begin{itemize}\setlength{\itemsep}{1.5mm}
-\item Only 10 users exist, so every interval rests on 10 or fewer independent units; 7 of them informed design
-decisions, and the scaling fits use 4.
-\item The release whitens each session with statistics that include its test trials; removing that costs
-21.6 $\to$ 13.0 on one user, and whitening fitted on training trials restores 20.1.
-\item Cross-day transfer is tested only within one recording campaign (days 1--6 apart), and in a post hoc
-comparison.
-\item The hypernetwork sets 11 parameters and adapts little to the individual user (+0.17).
-\item Two of three final runs share a training seed; models M0--M3 have one run each. Paired
-within-model gains are unaffected.
-\item Bits per minute assume a 200-way choice every trial at 5 trials per second.
+%% ============================================================ 10 conclusion
+\talkpart{7}
+\begin{frame}{Both routes agree: match EEG to the middle of a vision model}
+\begin{columns}[T]
+\begin{column}{0.31\textwidth}
+\istat{bust}{blueT}{Known person}{25\% $\to$ 61\% on the benchmark: a better recipe, one shared model, a middle CLIP
+layer, and hubness correction without test queries.}
+\end{column}
+\begin{column}{0.31\textwidth}
+\istat{new}{orangeT}{New person}{3.7\% $\to$ 9.5\% from one trial, for 10 of 10 people, after 1.7\,min of calibration,
+once per person.}
+\end{column}
+\begin{column}{0.31\textwidth}
+\istat{bulb}{ink}{Shared lessons}{Middle-layer targets give the largest gain in both. Beyond 4 repetitions the
+decoder is the limit, so evaluate single trials too.}
+\end{column}
+\end{columns}
+\vspace{2mm}
+\hdr{muted}{\ic[4mm]{warning}\enspace Limitations}
+\footnotesize\color{body}
+\begin{itemize}\setlength{\itemsep}{0.6mm}
+\item Only 10 people exist in the dataset; for the new person, 7 of them informed design choices (the 3 untouched reach 9.3\%).
+\item The released data were whitened per session with statistics that include the test trials.
 \end{itemize}
-\src{Details: report, Section ``Limitations''.}
-\end{frame}
-
-\begin{frame}{What a user's data look like and cost}{BACKUP · DATA}
-{\centering\includegraphics[width=\linewidth]{fig_recording}\par}
-\vspace{3mm}
-\footnotesize 4 sessions of 2.4\,h on 2 days; 0.35\,s of room time per presentation, 41\% of a training run without a stimulus.
-\src{Report, Figure ``recording''.}
+\takeaway{Next step: record more people with one device and protocol (36 people $\approx$ 350 lab hours).}
+\src{Code: branch main (known person), branch research/new-brain-adaptation (new person); report: report/main.pdf.
+Icons: OpenMoji (openmoji.org), CC BY-SA 4.0. Images: THINGS database (Hebart et al., 2019).}
+\note{6:15--7:00. To sum up. For a known person, the benchmark goes from 25 to 61 percent. For a new person, a single
+trial goes from 3.7 to 9.5 percent after two minutes of calibration. Both routes found the same lever: match EEG to
+the middle of a vision model. And since the decoder, not the noise, is the limit after a few repetitions, methods
+should be judged on single trials too. The next step is more training people. Thank you.}
 \end{frame}
 
 \end{document}
