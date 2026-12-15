@@ -53,7 +53,7 @@
 \newcommand{\talkpart}[1]{\gdef\curpart{#1}}
 \newcommand{\navitem}[2]{\ifnum\curpart=#1{\color{blueT}\bfseries #2}\else{\color{faint}#2}\fi}
 \newcommand{\navbar}{{\scriptsize\navitem{1}{TASK}\quad\navitem{2}{DATA}\quad\navitem{3}{KNOWN PERSON}\quad
-  \navitem{4}{NEW PERSON}\quad\navitem{5}{BOTH}\quad\navitem{6}{COST OF DATA}\quad\navitem{7}{CONCLUSION}}}
+  \navitem{4}{NEW PERSON}\quad\navitem{5}{COST OF DATA}\quad\navitem{6}{CONCLUSION}}}
 \newcommand{\who}{}
 \newcommand{\setwho}[1]{\gdef\who{#1}}
 \setbeamertemplate{frametitle}{%
@@ -277,53 +277,97 @@ to chance.}
 %% ============================================================ 6 new person: method
 \talkpart{4}
 \setwho{\nameB}
-\begin{frame}{New person: adapted in seconds, without retraining the encoder}
+\begin{frame}{New person: a shared encoder, plus a per-person correction computed in seconds}
 \vspace*{-1mm}{\centering
-\begin{tikzpicture}[node distance=3mm and 4.5mm,box/.append style={minimum height=11mm,inner sep=2.5pt}]
-\node[font=\scriptsize\bfseries,color=blueT,anchor=west] (l1) at (0,0) {\ic[4mm]{people}\; ONCE, ON THE 9 TRAINING PEOPLE};
-\node[cold,below=1.5mm of l1.south west,anchor=north west,text width=41mm] (enc)
-  {\textbf{Shared EEG encoder}\\outputs matched to middle layers\\of four vision models};
-\node[cold,right=of enc,text width=41mm] (sim)
-  {\textbf{Simulated new people}\\each training person embedded by\\an encoder that never saw them};
-\node[hot,right=of sim,text width=41mm] (hn)
-  {\textbf{Hypernetwork} (6.7k parameters)\\a person's data summary\\$\to$ 11 correction settings};
-\draw[arr] (enc) -- (sim); \draw[arr] (sim) -- (hn);
-\node[font=\scriptsize\bfseries,color=orangeT,anchor=north west] (l2) at ([yshift=-3mm]enc.south west)
-  {\ic[4mm]{new}\; FOR EACH NEW PERSON, IN SECONDS};
-\node[box,below=1.5mm of l2.south west,anchor=north west,text width=41mm] (u)
-  {\textbf{17\,s of unlabeled EEG}\\subtract the person's mean\\embedding offset};
-\node[box,right=of u,text width=41mm] (l)
-  {\textbf{1.7\,min of calibration}\\300 trials of known images\\$\to$ closed-form ridge correction};
-\node[hot,right=of l,text width=41mm] (dec)
-  {\textbf{Decoder for this person}\\strength set by the hypernetwork;\\encoder unchanged};
+\begin{tikzpicture}[node distance=3mm and 5mm,box/.append style={minimum height=10mm,inner sep=2pt}]
+\node[font=\scriptsize\bfseries,color=blueT,anchor=west] (l1) at (0,0) {\ic[4mm]{people}\; ONCE, BY THE DEVELOPER, ON 9 TRAINING PEOPLE};
+\node[cold,below=1.5mm of l1.south west,anchor=north west,text width=62mm] (enc)
+  {\textbf{Shared EEG encoder}\\five outputs matched to middle layers of vision models};
+\node[hot,right=8mm of enc,text width=62mm] (hn)
+  {\textbf{Hypernetwork}\\learns how strongly to correct a new person (next slide)};
+\draw[arr] (enc) -- (hn);
+\node[font=\scriptsize\bfseries,color=orangeT,anchor=north west] (l2) at ([yshift=-3.5mm]enc.south west)
+  {\ic[4mm]{new}\; FOR EACH NEW PERSON, IN SECONDS, ENCODER FROZEN};
+\node[box,below=1.5mm of l2.south west,anchor=north west,text width=40mm] (u)
+  {\textbf{17\,s of unlabeled EEG}\\remove the person's mean offset};
+\node[box,right=of u,text width=40mm] (l)
+  {\textbf{1.7\,min of calibration}\\300 known images: input adapter\\+ ridge correction};
+\node[box,right=of l,text width=40mm,draw=orangeM,line width=0.8pt] (dec)
+  {\textbf{Decoder for this person}\\ranks 200 images from one trial};
 \draw[arr] (u) -- (l); \draw[arr] (l) -- (dec);
-\draw[arr,dashed] (hn.south) -- (dec.north);
+\draw[arr,dashed,orangeM] (hn.south) |- node[pos=0.25,right,font=\tiny,color=orangeT]{11 settings} ($(l.north)+(0,2.5mm)$) -- (l.north);
 \end{tikzpicture}\par}
 \vspace{2mm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
+\begin{column}{0.50\textwidth}
 \footnotesize
-Ridge correction of an embedding $z$ (calibration embeddings $Z$, image targets $Q$, scale $\sigma$; the hypernetwork sets $\lambda$):
+\hdr{ink}{Ridge correction of one encoder output}
+{\scriptsize\color{body}$z$: a trial's embedding; $Z$, $Q$: calibration embeddings and their image targets}
+\vspace{-2mm}
 \[
-y = \sigma z + zR,\qquad R=(Z^{\top}Z+\lambda I)^{-1}Z^{\top}(Q-\sigma Z)
+y = \sigma z + zR,\quad R=(Z^{\top}Z+\lambda I)^{-1}Z^{\top}(Q-\sigma Z)
 \]
 \end{column}
-\begin{column}{0.46\textwidth}
+\begin{column}{0.45\textwidth}
 \footnotesize
-\hdr{orangeT}{\ic{puzzle}\enspace Why learn the settings across people?}
-Tuned on the person's own 300 labels: +0.2 points. Learned across simulated new people: +1.0, for 10 of 10.
+\hdr{orangeT}{\ic{puzzle}\enspace The key knob: $\lambda$}
+Large $\lambda$ keeps the shared encoder; small $\lambda$ follows 300 noisy labels. The hypernetwork sets it.
 \end{column}
 \end{columns}
-\src{Gains over mean-offset removal alone: validation images, single trials, 10 people held out in turn. Encoder
-follows SESAME (Forest et al., 2026). Richer per-person transforms of the raw EEG overfit and lost 1.5--1.9 points.}
-\note{3:10--4:00. The second route: a person the model never saw. Once, on nine training people, we train a shared
-encoder, again matched to middle layers of vision models. Then we simulate new people: each training person is
-embedded by an encoder that never saw them, and a small hypernetwork learns which correction settings work. For a real
-new person, seventeen seconds of unlabeled EEG give their mean offset, and under two minutes of calibration give a
-closed-form ridge correction whose strength the hypernetwork sets. No gradient step on the encoder.}
+\src{Encoder design follows SESAME (Forest et al., 2026). Input adapter: a $63\times63$ channel mix, 50 gradient steps.
+$\sigma$: least-squares scale. Without calibration only the offset is removed.}
+\note{3:10--3:50. The second route: a person the model never saw. Once, the developer trains a shared encoder on
+nine people, again matched to middle layers of vision models. For a new person nothing is retrained. Seventeen seconds
+of EEG without labels give their average offset, which we remove. Under two minutes of calibration give a small input
+adapter and a ridge correction in closed form. The ridge has one crucial knob, lambda: how much to trust 300 noisy
+labels over the shared encoder. That knob, and ten others, are set by the hypernetwork.}
 \end{frame}
 
-%% ============================================================ 7 new person: result
+%% ============================================================ 7 new person: hypernetwork
+\setwho{\nameB}
+\begin{frame}{The hypernetwork learns, across people, how strongly to correct a new person}
+\begin{columns}[T]
+\begin{column}{0.53\textwidth}
+\begin{tikzpicture}[node distance=2.5mm,box/.append style={text width=24mm,minimum height=8mm,inner sep=2pt,font=\tiny}]
+\node[font=\scriptsize\bfseries,color=ink,anchor=west] at (-1.3,1.55) {28 numbers about the person's data};
+\node[box] (i1) at (0,0.95) {\textbf{How much data}\\unlabeled, labeled, repetitions};
+\node[box,below=of i1] (i2) {\textbf{How far from the training people}};
+\node[box,below=of i2] (i3) {\textbf{How well the labels fit}};
+\node[hot,minimum height=30mm,text width=12mm,font=\scriptsize,align=center] (mlp) at (2.55,-0.45)
+  {\textbf{MLP}\\2 layers\\of 64\\[1mm]6.7k para-\\meters};
+\node[font=\scriptsize\bfseries,color=ink,anchor=west] at (3.55,1.55) {11 settings};
+\node[box,anchor=west] (o1) at (3.55,0.95) {$a$: share of the offset to remove};
+\node[box,below=of o1] (o2) {$\lambda_{1..5}$: trust in the labels, per output};
+\node[box,below=of o2] (o3) {$w_{1..5}$: weight of each output};
+\foreach \i in {i1,i2,i3}{\draw[arr] (\i.east) -- (mlp.west |- \i.east);}
+\foreach \o in {o1,o2,o3}{\draw[arr] (mlp.east |- \o.west) -- (\o.west);}
+\end{tikzpicture}
+\par\vspace{2mm}
+\footnotesize
+\hdr{blueT}{\ic{people}\enspace Trained on simulated new people}
+\scriptsize\color{body}Each training person is embedded by an encoder trained without them, so they look new, with
+random amounts of data. Loss: retrieval of other images, back-propagated through the ridge.
+\end{column}
+\begin{column}{0.42\textwidth}
+\istat{trophy}{orangeT}{+1.0 points, 10 of 10 people}{over offset removal alone. One setting for all: +0.2;
+tuned on the person's own labels: +0.2.}
+\istat{magnifier}{blueT}{What it learned}{Mostly how strongly to correct for a given amount of data (76\% of the
+gain); the person-specific part adds only +0.17.}
+\istat{chart}{ink}{Why more people}{Each training person is one example for it; today there are 9.}
+\end{column}
+\end{columns}
+\src{Validation images, single trials, 300 calibration trials, 10 people held out in turn; each fold's hypernetwork
+never saw its held-out person. Inputs: data amounts, offset size per output, ridge leave-one-out accuracy at 3 strengths.}
+\note{3:50--4:40. How the hypernetwork works. It reads 28 numbers that summarise the new person's data: how much there
+is, how far it sits from the training people, and how well the labels fit at three correction strengths. It outputs
+eleven settings: how much offset to remove, how much to trust the labels for each output, and how much each output
+counts. It is trained on simulated new people: each training person embedded by an encoder that never saw them, so
+they look new. It beats one shared setting and per-person tuning, for all ten people. Honestly, today it mostly learns
+how strongly to correct for a given amount of data; the person-specific part is small. With only nine examples of a
+person, that is what we would expect, and it is why we want more people.}
+\end{frame}
+
+%% ============================================================ 8 new person: result
 \setwho{\nameB}
 \begin{frame}{New person: every one improves, 3.7\% $\to$ 9.5\% Top-1 from a single trial}
 \begin{columns}[T]
@@ -339,7 +383,7 @@ Step (cumulative) & Top-1 (\%) \\
 Baseline (trained on the other 9 people) & 3.7 \\
 Shared encoder, middle-layer targets & 8.1 \\
 Train on averages of 1--4 repetitions & 9.0 \\
-\rowcolor{hl}\textbf{Hypernetwork-set correction} & \textbf{9.5} \\
+\rowcolor{hl}\textbf{Correction set by the hypernetwork} & \textbf{9.5} \\
 \bottomrule
 \end{tabular}
 \par\vspace{3mm}
@@ -349,119 +393,85 @@ Train on averages of 1--4 repetitions & 9.0 \\
 \end{columns}
 \src{Test images (never used for selection), single trials, 300 calibration trials, 10 people held out in turn;
 final model: mean of 3 runs. Validation images: 4.6\% $\to$ 11.4\%.}
-\note{4:00--4:40. The result on test images, single trials, a person the model never saw: from 3.7 to 9.5 percent,
-with chance at 0.5. Every one of the ten people improves. The largest step is, again, the middle-layer targets; the
-per-person correction adds the last half point without retraining. Shuffling the pairs or replacing the EEG by noise
-brings accuracy to chance.}
+\note{4:40--5:20. The result on test images, single trials, a person the model never saw: from 3.7 to 9.5 percent,
+with chance at 0.5. Every one of the ten people improves. Shuffling the pairs or replacing the EEG by noise brings
+accuracy to chance.}
 \end{frame}
 
-%% ============================================================ 8 both: repetitions
+%% ============================================================ 9 cost and forecast
 \talkpart{5}\setwho{}
-\begin{frame}{Averaging repetitions helps less than expected: after about 4, the decoder's error dominates}
+\begin{frame}{A new person costs minutes; higher accuracy needs more training people, at 10 lab hours each}
 \begin{columns}[T]
+\begin{column}{0.44\textwidth}
+\footnotesize
+\hdr{ink}{\ic{stopwatch}\enspace What each piece of data costs and buys}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.47\linewidth}rr@{}}
+\toprule
+Data & Lab time & Top-1 change \\
+\midrule
+50 unlabeled trials & 17\,s & +0.4 \\
+300 calibration trials & 1.7\,min & +2.0 \\
+1000 calibration trials & 5.8\,min & +3.0 \\
+Reused next day & 0\,s & $\ge -0.3$ \\
+\rowcolor{hl}\textbf{One training person} & \textbf{9.7\,h} & \textbf{see right} \\
+\bottomrule
+\end{tabular}
+\par\vspace{2mm}
+{\scriptsize\color{body}Lab time from the recordings' timestamps: 0.35\,s per image shown. Cap preparation is not
+recorded and not included.}
+\end{column}
 \begin{column}{0.53\textwidth}
-\includegraphics[width=\linewidth]{talk_reps}
-\end{column}
-\begin{column}{0.42\textwidth}
-\footnotesize
-Separability $d'$ of the correct image, $k$ repetitions:
-\[
-\frac{1}{d'^2} = \underbrace{\frac{a}{k}}_{\text{trial noise}} + \underbrace{b}_{\text{decoder error}}
-\]
-\istat{ruler}{orangeT}{The model fits each person}{$R^2 \ge 0.95$ for 19 of 20 curves (10 people $\times$ with/without
-calibration). Noise equals decoder error at about 4 repetitions.}
-\istat{rocket}{blueT}{Decoder over data}{One trial: ours, new person 9.5\%; baseline, known person 8.3\%.}
+\hdr{ink}{\ic{chart}\enspace Forecast with 300 calibration trials}
+\includegraphics[width=\linewidth]{talk_users}
+\par
+{\scriptsize\color{body}Both curves fit the 4 measured points equally well (+2.0 points per doubling so far); only more
+people can decide between them.}
 \end{column}
 \end{columns}
-\src{Test images, mean of 10 people. Orange: our new-person decoder with 300 calibration trials and the fitted curve;
-blue: ATM-S on a known person; grey: what noise averaging alone would predict from the single-trial accuracy.}
-\note{4:40--5:25. Repetitions connect the two routes. If averaging only removed noise, accuracy would follow the grey
-curve. It does not: a two-term model fits nearly every person, and after about four repetitions the decoder's own error
-dominates. So a better decoder matters more than more repetitions: on a single trial, our decoder on a person it never
-saw already beats the baseline on a person it was trained on.}
-\end{frame}
-
-%% ============================================================ 9 cost
-\talkpart{6}\setwho{}
-\begin{frame}{A new person costs minutes; a training person costs ten hours}
-\begin{columns}[T]
-\begin{column}{0.56\textwidth}
-\footnotesize
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.36\linewidth}rr@{}}
-\toprule
-& Data & Lab time & Top-1 gain \\
-\midrule
-\ic[4.5mm]{stopwatch} & 50 unlabeled trials & 17\,s & +0.4 \\
-\ic[4.5mm]{stopwatch} & 300 calibration trials & 1.7\,min & +2.0 \\
-\ic[4.5mm]{stopwatch} & 1000 calibration trials & 5.8\,min & +3.0 \\
-\ic[4.5mm]{recycle} & reuse calibration on another day & 0\,s & $-0.01$ to $-0.34$ \\
-\rowcolor{hl}\ic[4.5mm]{hourglass} & \textbf{one more training person} & \textbf{9.7\,h} & \textbf{+2.0 / doubling} \\
-\bottomrule
-\end{tabular}
-\par\vspace{2mm}
-{\scriptsize\color{body}Priced from the recordings' timestamps: 0.35\,s of lab time per image shown (41\% of a run has
-no image on screen). Cap preparation is not recorded and not included.}
-\end{column}
-\begin{column}{0.40\textwidth}
-\hdr{ink}{\ic{chart}\enspace Estimate: more training people}
-\footnotesize
-\begin{tabular}{@{}lrr@{}}
-\toprule
-People & Lab time & Top-1 (\%) \\
-\midrule
-9 (today) & 87\,h & 10.8 \\
-18 & 175\,h & 11.1--12.9 \\
-\rowcolor{hl}\textbf{36} & \textbf{350\,h} & \textbf{11.4--14.8} \\
-\bottomrule
-\end{tabular}
-\par\vspace{2mm}
-{\scriptsize\color{body}Range: a saturating and a log-linear fit; both fit 2--9 people and disagree beyond.}
-\par\vspace{2mm}
-\istat{money}{orangeT}{The expensive part}{is training people, not the new person.}
-\end{column}
-\end{columns}
-\src{New person, validation images, single trials. Calibration gains over unlabeled data alone; the day row is the
-change against calibrating on the same day. Training-people rows and forecast: 4 held-out people, 300 calibration
-trials. THINGS-EEG2: 4 sessions of 2.4\,h on 2 days per person.}
-\note{5:25--6:15. What does the data cost? We priced every resource from the recordings' timestamps. For a new person
-everything is cheap: seventeen seconds of unlabeled EEG, under two minutes of calibration for two points, and no
-recalibration on another day. The expensive resource is the developer's: each training person is almost ten hours in
-the lab, and each doubling of training people adds about two points. With 36 people, 350 lab hours, we forecast 11 to
-15 percent; only that data can say which curve holds.}
+\src{New person, validation images, single trials. Calibration rows: gain over unlabeled data alone. Forecast and the
+last row: the 4 people held out for this experiment (today 10.8\% on them; the 10-person test figure is 9.5\%).
+Curves: $a + b\log_2 U$ and $A - B/U$ fitted to $U = 2, 4, 6, 9$.}
+\note{5:20--6:15. What does the data cost? For a new person everything is cheap: seventeen seconds of EEG without
+labels, under two minutes of calibration for two points, and the calibration still works the next day. The expensive
+resource is the developer's: each training person is almost ten hours in the lab. From two to nine people, every
+doubling added two points. Whether that continues we cannot tell: if it does, 36 people, 350 lab hours, give about 15
+percent on these four people; if it levels off, about 11. Both curves fit our four points equally well.}
 \end{frame}
 
 %% ============================================================ 10 conclusion
-\talkpart{7}
-\begin{frame}{Both routes agree: match EEG to the middle of a vision model}
+\talkpart{6}
+\begin{frame}{The framework works for new people in minutes; to show it scales, we need more people}
 \begin{columns}[T]
 \begin{column}{0.31\textwidth}
-\istat{bust}{blueT}{Known person}{25\% $\to$ 61\% on the benchmark: a better recipe, one shared model, a middle CLIP
-layer, and hubness correction without test queries.}
+\istat{bust}{blueT}{Known person}{Benchmark 25\% $\to$ 61\%: a better recipe, one shared model, a middle CLIP layer,
+hubness correction without test queries.}
 \end{column}
 \begin{column}{0.31\textwidth}
-\istat{new}{orangeT}{New person}{3.7\% $\to$ 9.5\% from one trial, for 10 of 10 people, after 1.7\,min of calibration,
-once per person.}
+\istat{new}{orangeT}{New person}{One trial 3.7\% $\to$ 9.5\% for 10 of 10 people, after 1.7\,min of calibration,
+corrected by a hypernetwork learned across people.}
 \end{column}
 \begin{column}{0.31\textwidth}
-\istat{bulb}{ink}{Shared lessons}{Middle-layer targets beat final embeddings in both. Beyond about 4 repetitions
-the decoder is the limit, so evaluate single trials too.}
+\istat{bulb}{ink}{Shared lessons}{Middle-layer targets beat final embeddings in both. The costly resource is
+training people, not the new person's time.}
 \end{column}
 \end{columns}
-\vspace{2mm}
-\hdr{muted}{\ic[4mm]{warning}\enspace Limitations}
-\footnotesize\color{body}
-\begin{itemize}\setlength{\itemsep}{0.6mm}
-\item Only 10 people exist in the dataset; for the new person, 7 of them informed design choices (the 3 untouched reach 9.3\%).
-\item The released data were whitened per session with statistics that include the test trials.
-\end{itemize}
-\takeaway{Next step: record more people with one device and protocol (36 people $\approx$ 350 lab hours).}
+\vspace{1mm}
+\begin{tikzpicture}\node[card=orangeM,text width=0.96\linewidth,font=\footnotesize]{%
+\ic[6mm]{rocket}\enspace{\color{orangeT}\bfseries What we ask for: about 36 people on one device and protocol ($\approx$ 350 lab hours)}\\[1mm]
+It would answer three questions: does accuracy keep rising (forecast 11.4--14.8\%)? Does the hypernetwork learn
+person-specific corrections from more people? Does one calibration last weeks, not just days?};\end{tikzpicture}
+\par\vspace{2mm}
+{\scriptsize\color{body}\ic[3.5mm]{warning}\; Limitations: only 10 people exist, and 7 of them informed the new-person
+design (the 3 untouched reach 9.3\%); the released data were whitened per session using all trials, test trials
+included.}
 \src{Code: branch main (known person), branch research/new-brain-adaptation (new person); report: report/main.pdf.
 Icons: OpenMoji (openmoji.org), CC BY-SA 4.0. Images: THINGS database (Hebart et al., 2019).}
 \note{6:15--7:00. To sum up. For a known person, the benchmark goes from 25 to 61 percent. For a new person, a single
-trial goes from 3.7 to 9.5 percent after two minutes of calibration. Both routes found the same lever: match EEG to
-the middle of a vision model. And since the decoder, not the noise, is the limit after a few repetitions, methods
-should be judged on single trials too. The next step is more training people. Thank you.}
+trial goes from 3.7 to 9.5 percent after under two minutes, with a correction learned across people. Both routes found
+the same lever: the middle of a vision model. What we ask for: about 36 people recorded the same way. That answers
+whether accuracy keeps rising, whether the hypernetwork learns person-specific corrections, and whether a calibration
+lasts for weeks. Thank you.}
 \end{frame}
 
 \end{document}

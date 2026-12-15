@@ -6,6 +6,9 @@
   talk_teachers.pdf  known person: which image representation the EEG is matched to (docs/RESULTS.md, main).
   talk_reps.pdf      Top-1 against repetitions averaged: known-person ATM-S baseline (repetition_curve_results.md)
                      and our new-person decoder with its fit 1/d'^2 = a/k + b (kcurve_stats.json, as slide_reps).
+  talk_users.pdf    forecast: new-person Top-1 (validation, single trials, 300 calibration trials, 4 held-out people)
+                    against training people U in {2, 4, 6, 9}, with a log-linear fit a + b log2 U and a saturating fit
+                    A - B/U extrapolated to 36 people (report Fig. "budget" (c); means as make_slide_figures.users).
   talk_peruser.pdf  test single-trial Top-1 with 300 calibration trials, per held-out user: the cross-user baseline
                     (ATM-S trained on the other 9 users, result tag "base") against the final model (tags STACKkP,
                     STACKkP-rep, STACKkP-final, mean of 3 runs), as in scripts/final_tables.py.
@@ -147,7 +150,45 @@ def reps():
     fig.savefig(OUT / "talk_reps.pdf", bbox_inches="tight", pad_inches=0.02)
 
 
+def users():
+    U = np.array([2, 4, 6, 9])
+    ys = np.array([6.5625, 8.65, 9.9, 10.775])
+    b, a = np.polyfit(np.log2(U), ys, 1)
+    negB, A = np.polyfit(1.0 / U, ys, 1)
+    f_log = lambda u: a + b * np.log2(u)
+    f_sat = lambda u: A + negB / u
+    print("log-linear 18/36:", f_log(18).round(1), f_log(36).round(1), " saturating:", f_sat(18).round(1),
+          f_sat(36).round(1), " slope per doubling:", round(b, 2))
+    fig, ax = plt.subplots(figsize=(4.7, 2.9))
+    ax.axvspan(10.5, 60, color="#EEF1F6", lw=0)
+    ax.text(13, 5.0, "forecast (not measured)", fontsize=8.5, color=MUTED)
+    ax.text(2.0, 5.0, "measured", fontsize=8.5, color=MUTED)
+    uu = np.geomspace(9, 36, 60)
+    um = np.geomspace(2, 9, 40)
+    ax.plot(um, f_log(um), color=ORANGE, lw=1.0, alpha=0.5)
+    ax.plot(uu, f_log(uu), color=ORANGE, lw=1.8, ls=(0, (4, 3)))
+    ax.plot(uu, f_sat(uu), color=ORANGE, lw=1.8, ls=(0, (1, 2)))
+    ax.plot(U, ys, "o", color=ORANGE, ms=7, mec="white", mew=1.2, zorder=3)
+    for f, lab in ((f_log, "if the trend continues"), (f_sat, "if it levels off")):
+        ax.plot([36], [f(36)], "o", color="white", mec=ORANGE, mew=1.6, ms=6.5, zorder=3)
+        ax.annotate(f"{f(36):.1f}%  {lab}", (36, f(36)), xytext=(8, 0), textcoords="offset points", va="center",
+                    fontsize=8.5, color=INK, fontweight="bold")
+    ax.annotate(f"{ys[-1]:.1f}% today", (9, ys[-1]), xytext=(-6, 9), textcoords="offset points", ha="right",
+                fontsize=8.5, color=INK, fontweight="bold")
+    ax.set_xscale("log", base=2)
+    ticks = [2, 4, 9, 18, 36]
+    ax.set_xticks(ticks, ["2\n19 h", "4\n39 h", "9\n87 h", "18\n175 h", "36\n350 h"])
+    ax.minorticks_off()
+    ax.set_xlim(1.7, 150)
+    ax.set_ylim(4, 16.5)
+    ax.set_yticks([5, 10, 15])
+    ax.set_xlabel("Training people (lab time to record them)")
+    ax.set_ylabel("Top-1, new person (%)")
+    fig.savefig(OUT / "talk_users.pdf", bbox_inches="tight", pad_inches=0.02)
+
+
 if __name__ == "__main__":
+    users()
     peruser()
     staircase()
     teachers()

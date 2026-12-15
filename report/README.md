@@ -6,7 +6,7 @@
 | `slides.tex`, `slides.pdf` | Defence talk: 10 slides, one message per slide, both approaches (known person: standard benchmark; new person: single trial), no backup slides; the previous 23-slide deck is in git history (commit 1984bce) |
 | `slides_notes.tex`, `slides_notes.pdf` | The same slides with speaker notes and timings (7 min) |
 | `make_figures.py` | Figure 1 of the report, from the result JSONs under `/workspace/data/bci/autoresearch` |
-| `make_talk_figures.py` | Talk charts `figures/talk_*.pdf`: known-person staircase and vision-target comparison, repetitions for both approaches, per-person new-person result |
+| `make_talk_figures.py` | Talk charts `figures/talk_*.pdf`: known-person staircase and vision-target comparison, per-person new-person result, training-people forecast (measured vs extrapolated); talk_reps.pdf is no longer used |
 | `figures/stim/`, `figures/icons/` | Talk pictures: THINGS-EEG2 test images (THINGS database); OpenMoji icons (CC BY-SA 4.0, credited on the last slide) |
 | `make_slide_figures.py` | Slide charts (`figures/slide_*.pdf`), from numbers copied from the report (each with its source) and, for the signal and repetitions charts, from `/workspace/data/bci/data_nature/{ceiling,kcurve_stats}.json`; needs matplotlib and scipy |
 | `figs/fig_*.py`, `figs/style.py` | Report figures on the data (recording, signal, averaging, budget, sessions) → `figures/fig_*.pdf` |
@@ -26,7 +26,7 @@ pdfLaTeX only; packages are standard (beamer, tikz, booktabs, tgheros).
 
 - Fill in the two names once, at the top of `slides.tex` (`\nameA`, `\nameB`).
 - The report's Contributions section is still a placeholder.
-- Known-person numbers (slides 4, 5, 8) come from `docs/RESULTS.md` on `main`; all others from `main.tex`.
+- Known-person numbers (slides 4, 5) come from `docs/RESULTS.md` on `main`; all others from `main.tex`.
 - Rebuild charts and tables after any change to the report's numbers: `python make_slide_figures.py`, then
   `pdflatex slide_tables.tex && python render_slide_tables.py` for the HTML deck, and
   `python figs/overview/make_overview.py && python figs/overview/render.py` for the overview and its slide crops.
