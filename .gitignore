@@ -49,6 +49,8 @@
 !/report/figs/
 !/report/figs/*.py
 !/report/figs/*.tex
+!/report/figs/overview/
+!/report/figs/overview/**
 !/report/*.pdf
 !/report/README.md
 !/docs/figures/*.png

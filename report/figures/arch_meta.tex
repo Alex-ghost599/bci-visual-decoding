@@ -1,0 +1,79 @@
+% Cross-fitted meta-training of the posterior hypernetwork g_psi (figure "arch_meta").
+% \input inside a figure environment. Needs in the preamble:
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+% Width <= \linewidth = 16.4 cm. Colours as figures/pipeline.tex: BLUE trained by the developer,
+%   ORANGE per (simulated) user, AQUA per query, GREY frozen/precomputed, RED the failed alternative.
+% Facts: scripts/posterior_adapt.py meta_train (Adam lr 1e-3, 3000 steps x 8 episodes; n = exp U[log 50, log 4000];
+%   m in {0,30,100,300,1000}; kind in {k1,k2,k4}; 200 single-trial queries; CE on S/(5*0.05));
+%   src/bci/research/posterior.py (State, features: 28 inputs; Hyper 28-64-64-11, 6,731 params);
+%   src/bci/research/sesame.py dump_embeddings (normalised e_h of single viewings, 2-view and 4-view
+%   averages; targets t_h; tmean; float16, 5 heads x 128);
+%   scripts/reproduce_final.sh stages 1-3 (STACK-k with BCI_POST=0 --dump-emb; fold-u net on the 9 other dumps).
+\definecolor{plShared}{HTML}{257DE0}%
+\definecolor{plUser}{HTML}{F47230}%
+\definecolor{plDecision}{HTML}{00B894}%
+\definecolor{plGrey}{HTML}{6B6B6B}%
+\definecolor{plBad}{HTML}{D63031}%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=1.6mm]},
+  pl/box/.style={draw=#1, fill=#1!10, rounded corners=2pt, line width=0.6pt,
+                 align=center, inner sep=2.5pt},
+  pl/frozen/.style={draw=plGrey, fill=black!6, rounded corners=2pt, line width=0.6pt,
+                 align=center, inner sep=2.5pt},
+  pl/flow/.style={->, line width=0.6pt, draw=black!75},
+  pl/grad/.style={->, line width=0.8pt, draw=plShared, dash pattern=on 3pt off 2pt},
+  pl/lab/.style={font=\scriptsize, inner sep=1pt},
+  pl/par/.style={font=\scriptsize, text=plGrey, inner sep=1pt},
+]
+% ================= row 1: out-of-sample embeddings and episode sampling =================
+\node[pl/box=plUser, text width=1.3cm, minimum height=2.5cm] (xv) at (0.74,0)
+  {trials of\\ user $v$\\[2pt] \scriptsize $v\neq u$:\\ \scriptsize 9 users};
+\foreach \d in {0.16,0.08} {
+  \node[pl/frozen, text width=2.0cm, minimum height=2.5cm] at (3.72+\d,\d) {};
+}
+\node[pl/frozen, text width=2.0cm, minimum height=2.5cm] (bb) at (3.72,0)
+  {backbone\\ $f_\theta^{(-v)}$\\[2pt] \scriptsize fold that\\ \scriptsize held out $v$\\
+   \scriptsize (M3, frozen)};
+\node[pl/frozen, text width=2.35cm, minimum height=2.5cm] (dump) at (7.185,0)
+  {out-of-sample\\ embeddings $E_v$\\[2pt] \scriptsize $e_h$: single trials,\\
+   \scriptsize 2-, 4-view avg.;\\ \scriptsize targets $t_h$, $\bar t_h$};
+\node[pl/box=plUser, text width=3.55cm, minimum height=2.5cm] (ep) at (10.815,0)
+  {episode\\[1pt] \scriptsize (simulated new user)\\[2pt] \scriptsize user $v$: one of the 9\\
+   \scriptsize $n\sim\log\mathcal U[50,4000]$\\ \scriptsize $m\in\{0,30,100,300,1000\}$\\
+   \scriptsize kind: k1, k2 or k4};
+\node[pl/lab, anchor=south west, text=plGrey, font=\scriptsize\itshape] at ([yshift=2.2mm]xv.north west)
+  {repeated for each of the 10 LOSO folds $u$: the net $g_\psi^{(u)}$ never sees user $u$};
+\draw[pl/flow] (xv.east) -- node[pl/lab, above] {$63{\times}250$} (bb.west);
+\draw[pl/flow] ([xshift=1.6mm]bb.east) -- node[pl/lab, above] {$5{\times}128$} (dump.west);
+\draw[pl/flow] (dump.east) -- (ep.west);
+% ---------------- inset: what failed before cross-fitting ----------------
+% Tab. negative, row "Input hypernetwork trained jointly with the trunk" (vs M2, 4 users): -2.16 zero / -2.83 cal300.
+\node[pl/frozen, draw=plBad, fill=plBad!5, dash pattern=on 3pt off 1.5pt, text width=2.85cm, minimum height=2.5cm,
+      font=\scriptsize] (bad) at (14.765,0)
+  {\textcolor{plBad}{\textbf{tried before: failed}}\\[2pt] input hypernetwork\\ trained jointly with\\ the trunk on its own\\
+   (in-sample) users\\[2pt] $-2.16$ / $-2.83$ points\\ (zero / cal300)};
+% ================= row 2: features, hypernetwork, posterior, loss =================
+\node[pl/frozen, text width=3.3cm] (feat) at (1.74,-3.45)
+  {28 features\\[2pt] \scriptsize $\log n$, $\log(m{+}1)$, $\log k$;\\
+   \scriptsize per head: $\|u_h\|$, $\|\bar e_h\|$,\\ \scriptsize LOO acc.\ at\\ \scriptsize $\lambda\in\{1,30,1000\}$};
+\node[pl/box=plShared, text width=2.5cm] (hn) at (5.6,-3.45)
+  {hypernetwork $g_\psi^{(u)}$\\[2pt] \scriptsize MLP 28--64--64--11\\ \scriptsize (only trained part)};
+\node[pl/par, anchor=north] at ([xshift=-3mm]hn.south) {6,731 params};
+\node[pl/box=plUser, text width=3.45cm] (po) at (10.25,-3.45)
+  {ridge posterior\\ (closed form)\\[2pt] \scriptsize $z=\mathrm{normalize}(e_h-a\,u_h)$\\
+   \scriptsize $y_h=\sigma_h z+z R_h(\lambda_h)$};
+\node[pl/box=plDecision, text width=2.66cm] (loss) at (14.87,-3.45)
+  {200-way InfoNCE\\[2pt] \scriptsize $\frac15\sum_h w_h\cos(y_h,t_h)$\\ \scriptsize temperature 0.05};
+% ---------------- arrows ----------------
+\draw[pl/flow] ([xshift=-1.55cm]ep.south) -- ++(0,-0.95) -| node[pl/lab, above, pos=0.3] {episode statistics (no grad)} (feat.north);
+\draw[pl/flow] ([xshift=0.1cm]ep.south) -- node[pl/lab, left, align=right] {$n$ unlab.\\ $m$ lab.} ([xshift=0.1cm]ep.south |- po.north);
+\draw[pl/flow, draw=plDecision] ([xshift=0.8cm]ep.south) -- node[pl/lab, right, text=plDecision, align=left] {200 single-\\trial queries}
+  ([xshift=0.8cm]ep.south |- po.north);
+\draw[pl/flow] (feat.east) -- node[pl/lab, above] {28} (hn.west);
+\draw[pl/flow, draw=plShared] (hn.east) -- node[pl/lab, above, text=plShared] {$a,\lambda_h,w_h$} node[pl/lab, below, text=plShared] {11} (po.west);
+\draw[pl/flow] (po.east) -- node[pl/lab, above] {$200{\times}200$} (loss.west);
+\draw[pl/grad] (loss.south) -- ++(0,-0.55) -| node[pl/lab, pos=0.25, below, text=plShared]
+  {$\nabla_\psi$ only: Adam, lr $10^{-3}$, 3000 steps $\times$ 8 episodes} ([xshift=8mm]hn.south);
+\end{tikzpicture}%

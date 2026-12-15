@@ -1,0 +1,140 @@
+% Per-user adaptation of M4 (STACK-kP), drawn for one head h (figure "arch_adapt").
+% \input inside a figure environment. Needs in the preamble:
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+% Width <= \linewidth = 16.4 cm (A4, 2.3 cm margins).
+% Colours as figures/pipeline.tex: BLUE developer-trained, ORANGE per user, AQUA per query, GREY frozen.
+% Facts (src/bci/research/sesame.py adapt/Predictor/PostPredictor; src/bci/research/posterior.py;
+%   scripts/posterior_adapt.py; scripts/loso_confirm.py):
+%   - u_h = mean_j nrm(e_h(x_j)) - tbar_h on the UNADAPTED trunk, n = N_UNLABELED = 4000.
+%   - adapter A 63x63, zero init, no bias (3,969 params); 50 SGD steps, lr 0.02*min(1,sqrt(m/300)),
+%     minibatch min(256,m); loss = mean over 5 heads of symmetric InfoNCE, tau 0.07, on recentred
+%     embeddings (u_h fixed); encoder frozen, eval mode.  Adapter score uses a = 1 and equal weights.
+%   - posterior on UNADAPTED embeddings: z = nrm(e_h - a u_h); sigma_h = <Q,Z>/||Z||^2;
+%     R_h = (Z^T Z + lambda_h I)^-1 Z^T (Q - sigma_h Z) (code: B = solve(G, Z^T R));
+%     y_h = nrm(sigma_h z + z R_h); s_P = sum_h w_h cos(y_h, t_h(i)); final = s_A + 1.0 * s_P.
+%   - g_psi: Linear(28,64)-GELU-Linear(64,64)-GELU-Linear(64,11), zero-init last layer, 6,731 params;
+%     a = 1 + 0.5 tanh in (0.5,1.5); lambda_h = 30 exp(3 tanh(o/3)) in (30e^-3, 30e^3) = (1.49,602.6); w = 5 softmax.
+%   - 28 inputs: log n/8, log(m+1)/7, log k (k1 -> 0 at deployment); ||u_h||, ||mean_j e_h(x_j)||;
+%     closed-form LOO top-1 of the ridge at lambda in {1,30,1000} (zeros if m = 0).
+%   - params: used trunk 545,930; 5 heads + target projectors 2,399,365.
+\definecolor{aaShared}{HTML}{257DE0}%
+\definecolor{aaUser}{HTML}{F47230}%
+\definecolor{aaQuery}{HTML}{00B894}%
+\definecolor{aaGrey}{HTML}{6B6B6B}%
+\begin{tikzpicture}[
+  font=\fontsize{7}{8.4}\selectfont,
+  >={Stealth[length=1.5mm]},
+  aa/box/.style={draw=#1, fill=#1!10, rounded corners=2pt, line width=0.6pt,
+                 align=center, inner sep=2.5pt},
+  aa/frozen/.style={draw=aaGrey, fill=aaGrey!12, rounded corners=2pt, line width=0.6pt,
+                 align=center, inner sep=2.5pt},
+  aa/flow/.style={->, line width=0.6pt, draw=black!75},
+  aa/pred/.style={->, line width=0.6pt, draw=aaShared},
+  aa/lab/.style={inner sep=1pt},
+  aa/par/.style={font=\fontsize{6}{7}\selectfont, text=aaGrey, inner sep=1pt, align=center},
+  aa/bridge/.style={preaction={draw=white, line width=3pt, -}},
+]
+% columns (x centre / width): C1 0.86/1.12 | C2 2.57/1.6 | C3 4.47/1.3 | C4a 7.30/2.45 | C4b 10.92/3.1 | C5 14.62/2.7
+% rows: R1 adapted query 3.8 | R2 unlabeled 2.4 | R3 unadapted query 1.0 | R4 labeled -0.7 | hypernetwork -3.0
+% ---------------- inputs ----------------
+\node[aa/box=aaQuery, minimum width=1.12cm, minimum height=3.6cm] (q) at (0.86,2.4)
+  {{\scriptsize query}\\ {\scriptsize $q$}\\[3pt] single\\ trial\\[1pt] $63{\times}250$};
+\node[aa/box=aaUser, minimum width=1.12cm] (lab) at (0.86,-0.7)
+  {{\scriptsize labeled}\\ $(x_l,i_l)$\\ $l\le m$\\ $m{=}300$};
+\node[aa/box=aaUser, minimum width=1.6cm] (ad) at (2.57,3.8)
+  {{\scriptsize input adapter}\\ $x\mapsto x{+}Ax$\\ $A\in\mathbb{R}^{63\times63}$\\ $A_0{=}0$, no bias};
+\node[aa/par, below=0.5pt of ad] {3,969 params};
+\node[aa/box=aaUser, minimum width=1.6cm] (unl) at (2.57,2.25)
+  {{\scriptsize unlabeled}\\ $x_j$, $j\le n$\\ $n{=}4000$\\ single trials};
+% ---------------- frozen encoder ----------------
+\node[aa/frozen, minimum width=1.3cm, minimum height=5.4cm] (enc) at (4.47,1.55)
+  {{\scriptsize encoder}\\ {\scriptsize $f_\theta$}\\[1pt] frozen\\[8pt] ATM-S\\ trunk\\ $\downarrow$\\ $1440$\\[2pt]
+   head $h$\\ $\downarrow$\\ $e_h$\\ (128-d)};
+\node[aa/par, below=0.5pt of enc] {trunk 545,930\\ 5 heads + proj.\\ 2,399,365};
+% ---------------- recentering ----------------
+\node[aa/box=aaQuery, minimum width=2.45cm] (rc1) at (7.3,3.8)
+  {{\scriptsize recentre} ($a{=}1$)\\ $\hat e_h=\mathrm{nrm}(e_h-u_h)$};
+\node[aa/box=aaUser, minimum width=2.45cm] (u) at (7.3,2.4)
+  {{\scriptsize offset} $u_h\in\mathbb{R}^{128}$\\ $\frac1n\sum_j e_h(x_j)-\bar t_h$};
+\node[aa/box=aaQuery, minimum width=2.45cm, minimum height=2.5cm] (rc2) at (7.3,0.15)
+  {{\scriptsize recentre}\\[2pt] $z=\mathrm{nrm}(e_h-a\,u_h)$};
+% ---------------- ridge posterior ----------------
+\node[aa/box=aaQuery, minimum width=3.1cm] (pm) at (10.92,1.0)
+  {{\scriptsize posterior map}\\ $y_h=\mathrm{nrm}(\sigma_h z+z R_h)$};
+\node[aa/box=aaUser, minimum width=3.1cm] (rf) at (10.92,-0.7)
+  {{\scriptsize ridge fit (closed form)}\\[1pt]
+   $\sigma_h=\langle Q,Z\rangle_F/\|Z\|_F^2$\\
+   $R_h=(Z^{\top}Z+\lambda_h I)^{-1}$\\ $\phantom{R_h={}}\times Z^{\top}(Q-\sigma_h Z)$};
+% ---------------- scores and targets ----------------
+\node[aa/box=aaQuery, minimum width=2.7cm] (sa) at (14.62,3.8)
+  {{\scriptsize adapter score $s_A$}\\ $\sum_h\cos\!\big(\hat e_h,t_h(i)\big)$};
+\node[aa/box=aaQuery, minimum width=2.7cm] (fs) at (14.62,2.4)
+  {{\scriptsize final score}\\ $s=s_A+s_P$\\ 200-way: $\arg\max_i s$};
+\node[aa/box=aaQuery, minimum width=2.7cm] (sp) at (14.62,1.0)
+  {{\scriptsize posterior score $s_P$}\\ $\sum_h w_h\cos\!\big(y_h,t_h(i)\big)$};
+\node[aa/frozen, minimum width=2.7cm] (tg) at (14.62,-0.7)
+  {{\scriptsize targets}\\ $t_h(i)=\mathrm{nrm}\big(P_h v_h(i)\big)$\\ $v_h$: centred vision layer\\
+   $P_h$: Linear($d_h{\to}128$)};
+% ---------------- hypernetwork ----------------
+\node[aa/box=aaUser, align=left, anchor=west] (ft) at (0.3,-3.15)
+  {{\scriptsize 28 summary features}\\[1pt]
+   data amounts (3):\\ \quad $\log n$, $\log(m{+}1)$, $\log k$\\
+   norms (10): $\|u_h\|$, $\|\bar e_h\|$\\
+   ridge LOO top-1 (15):\\ \quad at $\lambda\in\{1,30,1000\}$\\[1pt]
+   {\fontsize{6}{7}\selectfont from user embeddings, $a{=}1$}};
+\node[aa/box=aaShared, minimum width=2.9cm] (hn) at (6.55,-3.15)
+  {{\scriptsize hypernetwork $g_\psi$}\\[1pt] MLP $28{\to}64{\to}64{\to}11$, GELU\\ zero-init output layer\\ meta-trained on 9 other users};
+\node[aa/par, below=0.5pt of hn] {6,731 params, frozen at test};
+% ---------------- arrows: inputs to encoder ----------------
+\draw[aa/flow] (q.east |- ad.west) -- (ad.west);
+\draw[aa/flow] (ad.east) -- (enc.west |- ad.east);
+\draw[aa/flow] (unl.east) -- (enc.west |- unl.east);
+\draw[aa/flow] (q.east |- pm.west) -- node[aa/lab, above, pos=0.4] {$q$} (enc.west |- pm.west);
+\draw[aa/flow] (lab.east) -- (enc.west |- lab.east);
+% adapter fit: labeled trials through the frozen encoder
+\draw[aa/flow, draw=aaUser, dashed] (lab.west) -- ++(-0.2,0) |- ([yshift=0.45cm]ad.north) -- (ad.north);
+\node[aa/lab, text=aaUser, anchor=south west, align=left] at ([xshift=2pt, yshift=0.45cm]ad.north)
+  {fit $A$ on the $m$ labeled trials: 50 SGD steps on InfoNCE ($\tau{=}0.07$), gradients through the frozen encoder};
+% ---------------- arrows: encoder outputs ----------------
+\draw[aa/flow] (enc.east |- rc1.west) -- node[aa/lab, above] {$e_h$} (rc1.west);
+\draw[aa/flow] (enc.east |- u.west) -- node[aa/lab, above, pos=0.55] {$n{\times}128$} (u.west);
+\draw[aa/flow] (enc.east |- pm.west) -- node[aa/lab, above] {$e_h$} (rc2.west |- pm.west);
+\draw[aa/flow] (enc.east |- rf.west) -- node[aa/lab, above, pos=0.55] {$m{\times}128$} (rc2.west |- rf.west);
+\draw[aa/flow, draw=aaUser] (u.north) -- node[aa/lab, right, text=aaUser] {$u_h$} (rc1.south);
+\draw[aa/flow, draw=aaUser] (u.south) -- node[aa/lab, right, text=aaUser] {$u_h$} (rc2.north);
+% ---------------- arrows: recentred to posterior and scores ----------------
+\draw[aa/flow] (rc2.east |- pm.west) -- node[aa/lab, above] {$z$} (pm.west);
+\draw[aa/flow] (rc2.east |- rf.west) -- node[aa/lab, above] {$Z$} (rf.west);
+\draw[aa/flow, draw=aaUser] (rf.north) -- node[aa/lab, right, text=aaUser] {$\sigma_h$, $R_h$} (pm.south);
+\draw[aa/flow] (rc1.east) -- node[aa/lab, above] {$\hat e_h$} (sa.west);
+\draw[aa/flow] ([yshift=3pt]pm.east) -- node[aa/lab, above] {$y_h$} ([yshift=3pt]sp.west);
+\draw[aa/flow] (sa.south) -- (fs.north);
+\draw[aa/flow] (sp.north) -- (fs.south);
+% targets: gallery to scores, labeled targets Q to the ridge fit
+\draw[aa/flow, draw=aaGrey] (tg.east) -- ++(0.2,0) |- (sa.east);
+\draw[aa/flow, draw=aaGrey] (tg.east) ++(0.2,0) |- (sp.east);
+\node[aa/lab, text=aaGrey, rotate=90, anchor=south] at ([xshift=0.2cm]tg.east |- fs.east) {$t_h(i)$, $i\le200$};
+% ---------------- arrows: hypernetwork ----------------
+\draw[aa/flow] (ft.east |- hn.west) -- (hn.west);
+\draw[aa/pred] (rc2.south |- hn.north) -- node[aa/lab, right, text=aaShared] {$a\in(0.5,1.5)$} (rc2.south);
+\draw[aa/pred] ([yshift=4pt]hn.east) -| node[aa/lab, left, text=aaShared, pos=0.75] {$\lambda_{1..5}\in(1.49,602.6)$} (rf.south);
+\draw[aa/pred] ([yshift=-6pt]hn.east) -| node[aa/lab, right, text=aaShared, pos=0.6] {$w_{1..5}>0$, $\sum_h w_h{=}5$} ([xshift=-0.45cm, yshift=-5pt]sp.west) -- ([yshift=-5pt]sp.west);
+% ---------------- legend ----------------
+% Q drawn last so it bridges over the w_h line
+\draw[aa/flow, draw=aaGrey, aa/bridge] (tg.west) -- node[aa/lab, above, text=aaGrey, pos=0.2] {$Q$} (rf.east);
+% ---------------- legend (one row) ----------------
+\begin{scope}[aa/sw/.style={draw=#1, fill=#1!12, rounded corners=1pt, minimum width=3mm,
+                            minimum height=2.2mm, inner sep=0pt},
+              aa/lt/.style={anchor=west, inner sep=1pt}]
+  \node[aa/sw=aaGrey] (s1) at (0.45,-4.75) {};
+  \node[aa/lt] (l1) at ([xshift=1pt]s1.east) {frozen (developer-trained)};
+  \node[aa/sw=aaShared, right=4mm of l1] (s2) {};
+  \node[aa/lt] (l2) at ([xshift=1pt]s2.east) {meta-trained (developer)};
+  \node[aa/sw=aaUser, right=4mm of l2] (s3) {};
+  \node[aa/lt] (l3) at ([xshift=1pt]s3.east) {per user, once (seconds)};
+  \node[aa/sw=aaQuery, right=4mm of l3] (s4) {};
+  \node[aa/lt] (l4) at ([xshift=1pt]s4.east) {per query};
+  \draw[aa/pred] ([xshift=4mm]l4.east) -- ++(0.35,0) node[aa/lt, text=black] {predicted by $g_\psi$};
+\end{scope}
+\end{tikzpicture}%

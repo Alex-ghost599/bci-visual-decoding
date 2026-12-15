@@ -1,0 +1,177 @@
+% Encoder architecture (panel a: M2-M4 SESAME-style encoder) and model lineage M0..M4 (panel b).
+% \input inside a figure environment. Needs in the preamble:
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+% Width <= \linewidth = 16.4 cm (A4, 2.3 cm margins). Colours as figures/pipeline.tex:
+%   blue = fixed / developer-trained, grey = frozen vision models; dashed = training time only.
+% Facts (code + CPU instantiation):
+%   src/bci/model.py (DataEmbedding, EncoderLayer, EncEeg/PatchEmbedding), src/bci/adapt/model.py (AdaptATMS),
+%   src/bci/research/sesame.py (SesameNet, Head, img_proj, STAGE1/2_HEADS, multi_positive_nce, SubjectMix,
+%   synthetic users, rand_k), src/bci/research/posterior.py (Hyper 28-64-64-11, 6,731 params).
+%   Params: embedding 63,250; 1 encoder block + final LN 379,000; conv stem 103,680; trunk 545,930;
+%   Head 201,216 used (+1 unused log_scale); 5 test heads + img_proj 2,399,365.
+%   img_proj input dims: InternViT-6B 3200, OpenCLIP bigG 1664, ViT-H/14 1280, DINOv2-g 1536.
+%   Loss weights: internvit6b_l28 (MAIN) 1.0, others 0.7. L20 head: stage 1 only; L31, ViT-H L10, DINOv2 L16: stage 2 only.
+%   Model totals: M0 3,135,913; M1 6,673,252; M2-M4 used at test 545,930 + 2,399,365 = 2,945,295.
+%   Test k=1 Top-1 (zero / cal300) from report Table tab:main.
+\definecolor{plShared}{HTML}{257DE0}%
+\definecolor{plUser}{HTML}{F47230}%
+\definecolor{plDecision}{HTML}{00B894}%
+\definecolor{plGrey}{HTML}{6B6B6B}%
+\def\aeC#1{\parbox[t]{2.83cm}{\centering #1}}%
+\def\aeL#1{\parbox[t]{1.5cm}{\raggedright #1}}%
+\def\aeU{\aeC{\textcolor{plGrey}{$=$}}}%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=1.4mm]},
+  ae/stage/.style={draw=plShared, fill=plShared!8, rounded corners=2pt, line width=0.6pt},
+  ae/layer/.style={draw=plShared!70, fill=white, rounded corners=1pt, line width=0.4pt,
+                   font=\tiny, minimum height=0.3cm, minimum width=#1, inner sep=1pt},
+  ae/layer/.default=2.0cm,
+  ae/box/.style={draw=#1, fill=#1!10, rounded corners=2pt, line width=0.6pt, align=center, inner sep=2pt},
+  ae/frozen/.style={draw=plGrey, fill=plGrey!12, rounded corners=1pt, line width=0.5pt, font=\tiny,
+                    minimum height=0.38cm, minimum width=2.3cm, inner sep=1pt},
+  ae/train/.style={draw=plShared, dashed, fill=white, rounded corners=2pt, line width=0.6pt,
+                   align=center, inner sep=2pt, font=\scriptsize},
+  ae/flow/.style={->, line width=0.6pt, draw=black!75},
+  ae/thin/.style={->, line width=0.4pt, draw=black!60, >={Stealth[length=1.1mm]}},
+  ae/lab/.style={font=\tiny, inner sep=1pt},
+  ae/par/.style={font=\tiny, text=plGrey, inner sep=1pt},
+  ae/title/.style={font=\scriptsize\bfseries, inner sep=1pt},
+]
+% =====================================================================
+% (a) encoder
+% =====================================================================
+\node[anchor=west, font=\footnotesize\bfseries, inner sep=0pt] (pa) at (0,2.55) {(a)\ \ Encoder of M2--M4};
+\node[anchor=west, font=\scriptsize, text=plGrey, inner sep=0pt] at ([xshift=4pt]pa.east)
+  {(M0 and M1 use the same trunk with other heads; M1 stacks 4 transformer blocks)};
+% ---------------- input ----------------
+\node[ae/box=plShared, fill=white, text width=0.92cm, minimum height=2.0cm, font=\scriptsize] (x) at (0.55,0.05)
+  {trial $x$\\[3pt] \tiny 63 ch.\\ \tiny ${\times}$\,250\\ \tiny samples\\[2pt] \tiny 250\,Hz,\\ \tiny 0--1\,s};
+% ---------------- stage 1: channel tokens ----------------
+\begin{scope}[shift={(3.1,0)}]
+  \node[ae/title] (t1) at (0,1.75) {channel tokens};
+  \node[ae/layer] (e1) at (0,1.2) {Linear $250{\to}250$};
+  \node[ae/layer] (e2) at (0,0.62) {$+$ pos.\ encoding};
+  \node[ae/layer] (e3) at (0,0.04) {$+$ subject token};
+  \node[ae/layer] (e4) at (0,-0.54) {Dropout 0.25};
+  \node[ae/par, align=center] at (0,-1.35) {Linear shared over\\ channels; one token\\ for all users};
+\end{scope}
+% ---------------- stage 2: transformer ----------------
+\begin{scope}[shift={(6.2,0)}]
+  \node[ae/title] (t2) at (0,1.75) {transformer};
+  \node[ae/layer] (r1) at (0,1.2) {$+$ MHA, 4 heads};
+  \node[ae/layer] (r2) at (0,0.62) {LayerNorm};
+  \node[ae/layer] (r3) at (0,0.04) {FFN 256, GELU};
+  \node[ae/layer] (r4) at (0,-0.54) {Add \& LayerNorm};
+  \node[ae/layer] (r5) at (0,-1.12) {final LayerNorm};
+  \node[ae/layer] (r6) at (0,-1.7) {drop subj.\ token};
+\end{scope}
+% ---------------- stage 3: conv stem ----------------
+\begin{scope}[shift={(9.15,0)}]
+  \node[ae/title] (t3) at (0.2,1.75) {conv stem};
+  \node[ae/layer=1.75cm] (c1) at (0,1.2) {Conv $1{\times}25$, 40};
+  \node[ae/layer=1.75cm] (c2) at (0,0.62) {AvgPool $1{\times}51$\,/\,5};
+  \node[ae/layer=1.75cm] (c3) at (0,0.04) {BN, ELU};
+  \node[ae/layer=1.75cm] (c4) at (0,-0.54) {Conv $63{\times}1$, 40};
+  \node[ae/layer=1.75cm] (c5) at (0,-1.12) {BN, ELU, Dropout};
+  \node[ae/layer=1.75cm] (c6) at (0,-1.7) {Conv $1{\times}1$, flatten};
+\end{scope}
+% vertical arrows inside the stages + shape labels in the stem
+\foreach \a/\b in {e1/e2,e2/e3,e3/e4,r1/r2,r2/r3,r3/r4,r4/r5,r5/r6,c1/c2,c2/c3,c3/c4,c4/c5,c5/c6}
+  \draw[ae/thin] (\a.south) -- (\b.north);
+\foreach \a/\s in {c1/{$40{\times}63{\times}226$},c2/{$40{\times}63{\times}36$},c4/{$40{\times}1{\times}36$}}
+  \node[ae/lab, text=plGrey, anchor=west, inner sep=0pt] at ([xshift=2.5pt,yshift=-0.14cm]\a.south) {\s};
+% outer stage boxes (background); common top and bottom
+\path (0,2.02) coordinate (top) (0,-1.98) coordinate (bot);
+\begin{scope}[on background layer]
+  \node[ae/stage, fit={(e1.west |- top)(e1.east |- bot)(t1)}, inner xsep=3pt, inner ysep=0pt] (S1) {};
+  \node[ae/stage, fit={(r1.west |- top)(r1.east |- bot)}, inner xsep=3pt, inner ysep=0pt] (S2) {};
+  \node[ae/stage, fit={([xshift=-0.95cm]c1.center |- top)([xshift=1.36cm]c1.center |- bot)}, inner xsep=0pt, inner ysep=0pt] (S3) {};
+\end{scope}
+\foreach \S/\p in {S1/{63,250 params},S2/{379,000 params (1 block)},S3/{103,680 params}}
+  \node[ae/par, below=1pt of \S.south] {\p};
+% stage arrows with shapes
+\draw[ae/flow] (x.east |- 0,0.05) -- node[ae/lab, above] {$63{\times}250$} (S1.west |- 0,0.05);
+\draw[ae/flow] (S1.east |- 0,0.05) -- node[ae/lab, above] {$64{\times}250$} (S2.west |- 0,0.05);
+\draw[ae/flow] (S2.east |- 0,0.05) -- node[ae/lab, above] {$63{\times}250$} (S3.west |- 0,0.05);
+% ---------------- heads, targets ----------------
+\def\bx{11.08}\def\hx{11.6}\def\px{13.075}\def\fx{14.98}
+\node[ae/lab, text=plGrey, align=center] at (\hx,2.02) {heads\\ $e_h\in\mathbb{R}^{128}$};
+\node[ae/lab, text=plGrey, align=center] at (\px,2.02) {target\\ projection};
+\node[ae/lab, text=plGrey, align=center] at (\fx,2.02) {frozen vision layer\\ (mean patch token)};
+\foreach \i/\y/\w/\d/\n/\st in {
+    1/1.5/1.0/3200/{InternViT-6B L28}/solid,
+    2/0.9/0.7/1664/{OpenCLIP bigG L27}/solid,
+    3/0.3/0.7/3200/{InternViT-6B L31$^{*}$}/solid,
+    4/-0.3/0.7/1280/{ViT-H/14 L10$^{*}$}/solid,
+    5/-0.9/0.7/1536/{DINOv2-g L16$^{*}$}/solid,
+    6/-1.5/0.7/3200/{InternViT-6B L20$^{\dagger}$}/dashed} {
+  \node[ae/layer=0.85cm, \st, draw=plShared, fill=plShared!8, minimum height=0.38cm] (h\i) at (\hx,\y) {head \i};
+  \node[ae/layer=1.05cm, \st, draw=plShared, fill=plShared!8, minimum height=0.38cm] (p\i) at (\px,\y) {$\d{\to}128$};
+  \node[ae/frozen, \st] (f\i) at (\fx,\y) {\n};
+  \draw[ae/thin] (f\i.west) -- (p\i.east);
+  \draw[<->, >={Stealth[length=1.1mm]}, line width=0.5pt, draw=plShared, \st] (h\i.east) --
+    node[ae/lab, above, text=black] {\w} (p\i.west);
+}
+% shared feature bus
+\draw[line width=0.6pt, draw=black!75] (S3.east |- 0,0.05) -- node[ae/lab, above, pos=0.45] {1440} (\bx,0.05);
+\draw[line width=0.6pt, draw=black!75] (\bx,1.5) -- (\bx,-1.5);
+\foreach \i in {1,...,6} \draw[ae/thin, line width=0.5pt] (\bx,0 |- h\i.west) -- (h\i.west);
+\node[ae/par, anchor=north west, align=left] at (10.75,-1.9)
+  {201,216 params per head;\\ 5 test heads $+$ projections: 2,399,365\\[1pt]
+   $\leftrightarrow$: InfoNCE ($\tau{=}0.07$) with its loss weight\\
+   $^{*}$ stage 2 only (3${\times}$ lr);\ \ $^{\dagger}$ stage 1 only};
+% ---------------- training-time input construction (dashed) ----------------
+\begin{scope}[shift={(0,-3.0)}]
+  \node[ae/train, anchor=west] (k) at (0,0)
+    {$k$-viewing average\\ \tiny $k\sim U\{1,..,4\}$; M2: $k{=}4$};
+  \node[ae/train, right=0.4cm of k] (mix) {SubjectMix (cross-user)\\
+    \tiny $\lambda x_{s}{+}(1{-}\lambda)x_{s'}$, $\lambda\sim\mathrm{Beta}(\frac12,\frac12)$};
+  \node[ae/train, right=0.4cm of mix] (syn) {synthetic users\\
+    \tiny stage 2: $\bar m{+}\alpha L_e Z L_t^{\top}{+}\bar c_i$};
+\end{scope}
+\draw[ae/thin] (k.east) -- (mix.west);
+\coordinate (P) at (x.south |- 0,-2.42);
+\draw[line width=0.4pt, draw=black!60, dashed] (mix.north) |- (P);
+\draw[line width=0.4pt, draw=black!60, dashed] (syn.north) |- (P);
+\draw[ae/thin, dashed] (P) -- node[ae/par, right, pos=0.45, align=left] {training\\ only} (x.south);
+% =====================================================================
+% (b) lineage table
+% =====================================================================
+\node[anchor=west, font=\footnotesize\bfseries, inner sep=0pt] (pb) at (0,-3.85) {(b)\ \ What each model changes};
+\node[anchor=west, font=\scriptsize, text=plGrey, inner sep=0pt] at ([xshift=4pt]pb.east)
+  {($=$: as the model to its left; bottom row: test single-trial Top-1)};
+\node[anchor=north west, inner sep=0pt, font=\scriptsize] at (0,-4.05) {\scriptsize%
+  \setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.0}%
+  \begin{tabular}{@{}llllll@{}}
+  \toprule
+  & \aeC{\textbf{M0} ATM-S} & \aeC{$\to$ \textbf{M1} $+$ hypernet} & \aeC{$\to$ \textbf{M2} SESAME (a)}
+  & \aeC{$\to$ \textbf{M3} $+$ 1--4 avg.} & \aeC{$\to$ \textbf{M4} $+$ posterior} \\
+  \midrule
+  \aeL{trunk} & \aeC{1 transformer block} & \aeC{4 transformer blocks} & \aeC{1 block} & \aeU & \aeU \\
+  \addlinespace[4pt]
+  \aeL{heads $\to$\\ targets} & \aeC{1024-d $\to$ final CLIP\\ ViT-H/14 image\\ (0.99), text (0.01)}
+     & \aeC{$+$ 512-d head $\to$\\ ResNet-50 stage 3\\ (PCA 512)}
+     & \aeC{5 test heads, 128-d $\to$\\ centred mid-layers,\\ learned projections} & \aeU & \aeU \\
+  \addlinespace[4pt]
+  \aeL{loss} & \aeC{InfoNCE, learned $\tau$;\\ $+$ masked\\ reconstruction} & \aeU
+     & \aeC{multi-positive\\ InfoNCE, $\tau{=}0.07$;\\ no reconstruction} & \aeU & \aeU \\
+  \addlinespace[4pt]
+  \aeL{training\\ input} & \aeC{1--4-viewing averages} & \aeC{$=$; batches grouped\\ by user (hypernet\\ context)}
+     & \aeC{4-viewing averages\\ $+$ SubjectMix\\ $+$ synthetic users}
+     & \aeC{1--4-viewing averages\\ (trial and partner)} & \aeU \\
+  \addlinespace[4pt]
+  \aeL{zero track} & \aeC{none} & \aeC{input hypernetwork\\ $W_0{=}UV^{\top}$, rank 8;\\ CSLS scoring}
+     & \aeC{recentering $u_h$} & \aeU & \aeU \\
+  \addlinespace[4pt]
+  \aeL{cal300} & \aeC{adapter $x{+}Wx{+}b$} & \aeC{adapter, init.\ $(W_0,0)$} & \aeC{adapter $x{+}Ax$\\ (no bias)} & \aeU
+     & \aeC{$+$ ridge posterior,\\ $g_\psi$: $28{\to}64{\to}64{\to}11$} \\
+  \addlinespace[4pt]
+  \aeL{params} & \aeC{3,135,913} & \aeC{6,673,252} & \aeC{2,945,295\\ (used at test)} & \aeU & \aeC{$+$ 6,731 ($g_\psi$)} \\
+  \midrule
+  \aeL{Top-1 (\%)\\ zero/cal300} & \aeC{\footnotesize 3.37 / 3.66} & \aeC{\footnotesize 6.53 / 7.79} & \aeC{\footnotesize 7.31 / 8.12}
+     & \aeC{\footnotesize 8.10 / 9.03} & \aeC{\footnotesize 8.02 / \textbf{9.51}} \\
+  \bottomrule
+  \end{tabular}};
+\end{tikzpicture}%
