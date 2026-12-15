@@ -194,7 +194,7 @@ def signal():
     ax.minorticks_off()
     ax.set_xlim(0, 1000)
     ax.set_xlabel("Time after image onset (ms)")
-    ax.set_ylabel("Template Top-1 (%, log scale)")
+    ax.set_ylabel("Top-1 within a person (%, log)")
     save(fig, "slide_signal")
 
 

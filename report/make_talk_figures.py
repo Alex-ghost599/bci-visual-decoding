@@ -89,6 +89,7 @@ def staircase():
     ax.set_xticks(range(len(steps)), [s[0] for s in steps], fontsize=8, color=MUTED)
     ax.tick_params(axis="x", length=0, pad=16)
     ax.set_ylim(0, 68)
+    ax.set_axisbelow(True)
     ax.set_yticks([0, 20, 40, 60])
     ax.set_ylabel("Top-1 (%)")
     ax.spines["bottom"].set_visible(False)
@@ -129,7 +130,7 @@ def reps():
                 fontsize=9, color=BLUE)
     pure = 100 * np.interp(fit["dprime"][0] * np.sqrt(kk), dg, pg)
     ax.plot(kk, pure, color=GRAY, lw=1.3, ls=(0, (4, 3)))
-    ax.text(1.0, 50, "if averaging only\nremoved noise", ha="left", va="center", fontsize=8.5, color=MUTED)
+    ax.text(5.6, 57, "if averaging only\nremoved noise", ha="left", va="center", fontsize=8.5, color=MUTED)
     ax.plot(kk, 100 * np.interp(1 / np.sqrt(fit["a"] / kk + fit["b"]), dg, pg), color=ORANGE, lw=1.8)
     ax.plot(fit["k"], fit["acc"], "o", color=ORANGE, ms=5.5, mec="white", mew=1.1)
     ax.annotate("ours,\nnew person", (80, fit["acc"][-1]), xytext=(8, 2), textcoords="offset points", va="center",

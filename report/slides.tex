@@ -112,11 +112,11 @@
 \begin{frame}[plain,t]
 \begin{tikzpicture}[remember picture,overlay]
 \foreach \f [count=\i] in {elephant,banana,flamingo,sailboat,robot,strawberry,dalmatian,volleyball,cupcake,jeep}{
-  \node[inner sep=0,opacity=0.9] at ($(current page.north west)+(0.8*\i,-0.62)$)
+  \node[inner sep=0,opacity=0.9] at ($(current page.north west)+(0.45+0.86*\i,-0.85)$)
     {\includegraphics[width=7.4mm,height=7.4mm]{stim/\f}};}
 \node[inner sep=0] at ($(current page.north east)+(-2.0,-2.6)$) {\includegraphics[height=20mm]{icons/brain}};
 \end{tikzpicture}\par
-\vspace*{11mm}
+\vspace*{13mm}
 {\color{nightfg}\scriptsize\bfseries COURSE PROJECT \,·\, BRAIN--COMPUTER INTERFACES \,·\, DECEMBER 2026}\par\vspace{4mm}
 {\Huge\bfseries\color{paper} Which image is this person seeing?}\par\vspace{2mm}
 {\large\color{paper} Decoding images from EEG, for a person the model knows and for one it has never seen}\par\vspace{8mm}
@@ -148,10 +148,10 @@ has never seen, from a single trial.}
 \node[font=\scriptsize,align=center,color=body] at (0.2,-1.15) {5 images per second\\(100\,ms each)};
 \draw[arr] (1.0,0) -- (1.6,0);
 \begin{scope}[shift={(2.35,0)}]\head[1.05]\end{scope}
-\node[font=\scriptsize,align=center,color=body] at (2.35,-1.15) {63 electrodes};
+\node[font=\scriptsize,align=center,color=body] at (2.35,-1.15) {63 electrodes\\(orange: back)};
 \draw[arr] (3.15,0) -- (3.7,0);
 \begin{scope}[shift={(3.8,0.45)}]\eegtraces{1.5}{1.1}\end{scope}
-\node[font=\scriptsize,align=center,color=body] at (4.55,-1.15) {1\,s of EEG = one \textbf{trial}};
+\node[font=\scriptsize,align=center,color=body] at (4.7,-1.15) {1\,s of EEG\\= one \textbf{trial}};
 \draw[arr] (5.45,0) -- (5.95,0);
 \node[trapezium,trapezium angle=70,shape border rotate=270,draw=blueM,fill=hlb,minimum width=1.2cm,
   minimum height=1.1cm,font=\scriptsize,align=center] (enc) at (6.75,0) {EEG\\encoder};
@@ -223,7 +223,7 @@ averages 80 repetitions. Both routes fight this noise in different ways.}
 learning-rate warm-up, an extra regression loss.}
 \istat{people}{blueT}{One model for all people: +3.9}{Train jointly on all 10 people, then fine-tune per person
 with a small per-person input adapter.}
-\istat{target}{orangeT}{Target and scoring: +18.2}{Next slide.}
+\istat{target}{orangeT}{Target and scoring: +18.2}{A middle CLIP layer as target (+6.5) and a hubness correction (+11.7): next slide.}
 \end{column}
 \end{columns}
 \src{Test images, 80 repetitions per decision, mean of 10 people; training epochs chosen on held-out training
@@ -236,7 +236,7 @@ more. The biggest jump comes from what the EEG is matched to, and how candidates
 
 %% ============================================================ 5 known person: middle layer
 \setwho{\nameA}
-\begin{frame}{Known person: matching EEG to a middle layer of CLIP is the largest single gain}
+\begin{frame}{Known person: a middle layer of CLIP is a better target than its final embedding}
 \begin{columns}[T]
 \begin{column}{0.47\textwidth}
 \centering
@@ -267,7 +267,7 @@ never other test queries.}
 \end{columns}
 \src{Test images, 80 repetitions per decision, mean of 10 people; all targets trained with the same recipe. CLIP
 ViT-H/14 (OpenCLIP), mean patch token of the block. Results: docs/RESULTS.md on branch main.}
-\note{2:25--3:10. The single largest change: the target. The baseline matches EEG to CLIP's final, semantic embedding.
+\note{2:25--3:10. Then the target. The baseline matches EEG to CLIP's final, semantic embedding.
 Early EEG looks more like mid-level vision, so we match it to the fourth block from the end, and gain six and a half
 points; other vision models and blurred images do worse. Then scoring: some candidates are close to everything, and
 correcting for them, using only held-out EEG, adds twelve points. It holds on a second split, and shuffled pairs fall
@@ -303,7 +303,7 @@ to chance.}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
 \footnotesize
-Ridge correction of an embedding $z$ (calibration embeddings $Z$, image targets $Q$):
+Ridge correction of an embedding $z$ (calibration embeddings $Z$, image targets $Q$, scale $\sigma$; the hypernetwork sets $\lambda$):
 \[
 y = \sigma z + zR,\qquad R=(Z^{\top}Z+\lambda I)^{-1}Z^{\top}(Q-\sigma Z)
 \]
@@ -357,7 +357,7 @@ brings accuracy to chance.}
 
 %% ============================================================ 8 both: repetitions
 \talkpart{5}\setwho{}
-\begin{frame}{Averaging cannot replace a better decoder: its error stays after about 4 repetitions}
+\begin{frame}{Averaging repetitions helps less than expected: after about 4, the decoder's error dominates}
 \begin{columns}[T]
 \begin{column}{0.53\textwidth}
 \includegraphics[width=\linewidth]{talk_reps}
@@ -368,10 +368,9 @@ Separability $d'$ of the correct image, $k$ repetitions:
 \[
 \frac{1}{d'^2} = \underbrace{\frac{a}{k}}_{\text{trial noise}} + \underbrace{b}_{\text{decoder error}}
 \]
-\istat{ruler}{orangeT}{Fits 19 of 20 curves}{($R^2 \ge 0.95$). After about 4 repetitions the decoder, not the
-noise, limits accuracy.}
-\istat{rocket}{blueT}{One trial beats the baseline's known person}{Ours on a new person: 9.5\%. Baseline on a
-known person: 8.3\%.}
+\istat{ruler}{orangeT}{The model fits each person}{$R^2 \ge 0.95$ for 19 of 20 curves (10 people $\times$ with/without
+calibration). Noise equals decoder error at about 4 repetitions.}
+\istat{rocket}{blueT}{Decoder over data}{One trial: ours, new person 9.5\%; baseline, known person 8.3\%.}
 \end{column}
 \end{columns}
 \src{Test images, mean of 10 people. Orange: our new-person decoder with 300 calibration trials and the fitted curve;
@@ -396,7 +395,7 @@ saw already beats the baseline on a person it was trained on.}
 \ic[4.5mm]{stopwatch} & 50 unlabeled trials & 17\,s & +0.4 \\
 \ic[4.5mm]{stopwatch} & 300 calibration trials & 1.7\,min & +2.0 \\
 \ic[4.5mm]{stopwatch} & 1000 calibration trials & 5.8\,min & +3.0 \\
-\ic[4.5mm]{recycle} & recalibrate on another day & not needed & $\le$ 0.34 \\
+\ic[4.5mm]{recycle} & reuse calibration on another day & 0\,s & $-0.01$ to $-0.34$ \\
 \rowcolor{hl}\ic[4.5mm]{hourglass} & \textbf{one more training person} & \textbf{9.7\,h} & \textbf{+2.0 / doubling} \\
 \bottomrule
 \end{tabular}
@@ -423,7 +422,7 @@ People & Lab time & Top-1 (\%) \\
 \end{column}
 \end{columns}
 \src{New person, validation images, single trials. Calibration gains over unlabeled data alone; the day row is the
-loss when calibration comes from another day. Training-people rows and forecast: 4 held-out people, 300 calibration
+change against calibrating on the same day. Training-people rows and forecast: 4 held-out people, 300 calibration
 trials. THINGS-EEG2: 4 sessions of 2.4\,h on 2 days per person.}
 \note{5:25--6:15. What does the data cost? We priced every resource from the recordings' timestamps. For a new person
 everything is cheap: seventeen seconds of unlabeled EEG, under two minutes of calibration for two points, and no
@@ -445,8 +444,8 @@ layer, and hubness correction without test queries.}
 once per person.}
 \end{column}
 \begin{column}{0.31\textwidth}
-\istat{bulb}{ink}{Shared lessons}{Middle-layer targets give the largest gain in both. Beyond 4 repetitions the
-decoder is the limit, so evaluate single trials too.}
+\istat{bulb}{ink}{Shared lessons}{Middle-layer targets beat final embeddings in both. Beyond about 4 repetitions
+the decoder is the limit, so evaluate single trials too.}
 \end{column}
 \end{columns}
 \vspace{2mm}
