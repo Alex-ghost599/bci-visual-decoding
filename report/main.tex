@@ -10,6 +10,7 @@
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
+\usepackage{placeins}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
 
@@ -289,16 +290,23 @@ The prediction is that the latency and tails can be corrected, while the weaker 
 \section{Method}
 \label{sec:method}
 
-\begin{figure}[t]
+\begin{figure}[p]
 \centering
-\input{figures/pipeline.tex}
-\caption{\textbf{The decoder: a shared encoder trained once, and per-user corrections estimated once per user.}
-Blue: fixed by the developer (encoder $f_\theta$ trained on $U$ users, hypernetwork $g_\psi$, gallery targets $t_h(i)$ from five frozen vision-model layers). Orange: estimated once per user. Recentering subtracts an offset $u_h$ estimated from $n$ unlabeled trials (17\,s at $n=50$); $m=300$ labeled trials (1.7\,min) fit the input adapter $x\mapsto x+Ax$ and the closed-form ridge posterior~\eqref{eq:post}, whose hyperparameters $g_\psi$ predicts ($w_h$ enters the score). Aqua: per query, the average of $k$ viewings is scored against the 200-image gallery by the sum of the adapter's and the posterior's scores over $H=5$ heads.}
-\label{fig:pipeline}
+\input{figures/arch_encoder.tex}
+\caption{\textbf{All five models share one ATM-S trunk; they differ in heads, targets, training input and per-user adaptation.}
+(a)~Encoder of M2--M4. Blue: trained by the developer; grey: frozen vision models; dashed: used only in training.
+A trial of 63 channels $\times$ 250 samples becomes 63 channel tokens (one Linear $250\to250$ shared across channels, a sinusoidal encoding of the channel index, and one learnable subject token shared by all users).
+One transformer block follows (4 attention heads, feed-forward width 256; the feed-forward branch reads a LayerNorm-ed copy of the attention sum, and its output is added back and LayerNorm-ed).
+The temporal-spatial convolutional stem treats the $63\times250$ token matrix as an image, so its $1\times25$ convolution runs along the 250-d token axis rather than raw time; it outputs a 1440-d feature.
+Each head (Linear $1440\to128$, a residual GELU--Linear--Dropout branch, LayerNorm) is trained by multi-positive symmetric InfoNCE (fixed $\tau=0.07$; weight 1.0 for InternViT-6B L28, 0.7 for the others) against a learned 128-d projection of one frozen vision layer, mean-pooled over patch tokens and centred on the training images.
+Stage~1 (6400 steps) trains heads 1, 2 and 6; stage~2 (7770 steps) drops head~6 and adds heads 3--5 at $3\times$ the learning rate; the five stage-2 heads are used at test.
+Each training trial averages $k$ of an image's 4 viewings ($k=4$ in M2, $k$ uniform in 1--4 in M3 and M4) and is mixed with another user's trial of the same image (SubjectMix, $\lambda\sim\mathrm{Beta}(0.5,0.5)$); stage~2 adds 6 synthetic users per step, drawn from a matrix-normal model of the users' deviations from the cohort mean response.
+(b)~What each model changes relative to the one on its left ($=$: unchanged). Bottom row: test single-trial Top-1 (\%) on the zero and cal300 tracks (Table~\ref{tab:main}).}
+\label{fig:arch_encoder}
 \end{figure}
 
 \paragraph{Encoder and targets.}
-The encoder follows SESAME \cite{forest2026sesame}: a shared ATM-S trunk (one transformer block over channel tokens and a temporal-spatial convolutional stem) with $H=5$ heads, each trained by a
+The encoder (Figure~\ref{fig:arch_encoder}a) follows SESAME \cite{forest2026sesame}: a shared ATM-S trunk (one transformer block over channel tokens and a temporal-spatial convolutional stem) with $H=5$ heads, each trained by a
 symmetric InfoNCE loss (temperature 0.07) to match one vision-model layer projected to 128 dimensions.
 The five heads used at test time target InternViT-6B layers 28 and 31 \cite{chen2024internvl}, OpenCLIP bigG layer 27 and
 ViT-H/14 layer 10 \cite{cherti2023openclip}, and DINOv2-g layer 16 \cite{oquab2024dinov2}, all intermediate layers, as O2
@@ -310,7 +318,16 @@ Our reimplementation differs from SESAME: it has no concept-level loss and no sc
 \paragraph{Training on few-viewing averages (O1).}
 M0 and M1 train on averages of a random 1 to 4 of an image's viewings; the SESAME recipe (M2) uses all 4, and M3 restores random 1--4 averages within it. Following~\eqref{eq:avg}, this exposes the encoder to the noise level of single-trial queries.
 
+\begin{figure}[tbp]
+\centering
+\input{figures/arch_adapt.tex}
+\caption{\textbf{M4 adapts to a new user without retraining the encoder: a label-free offset, a $63\times63$ input adapter, and a closed-form ridge posterior whose 11 hyperparameters a small hypernetwork predicts.}
+Drawn for one head $h$ of the five; $\mathrm{nrm}$ is L2 normalisation. Grey: frozen encoder $f_\theta$ and targets $t_h(i)$. Orange: computed once per user. The offset $u_h$ comes from the unlabeled trials; with no labels (zero track) M4 stops here and scores $\sum_h\cos(\mathrm{nrm}(e_h(q)-u_h),t_h(i))$. The input adapter (3,969 parameters, zero-initialised) is fitted on the $m$ labeled trials by 50 SGD steps on InfoNCE with gradients through the frozen encoder; the ridge fit gives $\sigma_h$ and $R_h$ in closed form~\eqref{eq:post}. Aqua: per query, the adapter branch scores $s_A$ on $e_h(q+Aq)$ recentred with $a=1$, the posterior branch scores $s_P=\sum_h w_h\cos(y_h,t_h(i))$ on the unadapted embedding, and the decision is $\arg\max_i(s_A+s_P)$ over the 200 gallery images. Blue: the hypernetwork $g_\psi$ (MLP $28\to64\to64\to11$, GELU, zero-initialised output layer, 6,731 parameters) predicts $a\in(0.5,1.5)$, $\lambda_h\in(1.49,602.6)$ and $w_h>0$ with $\sum_h w_h=5$ from 3 data amounts, 10 norms and 15 leave-one-out accuracies, all computed with $a=1$; it is meta-trained as in Figure~\ref{fig:arch_meta} and frozen at test.}
+\label{fig:arch_adapt}
+\end{figure}
+
 \paragraph{Recentering (O3).}
+Figure~\ref{fig:arch_adapt} shows how the three per-user corrections combine; Figure~\ref{fig:arch_encoder}b lists what each model M0--M4 changes.
 The offset is estimated from the unlabeled trials,
 $u_h=\frac1n\sum_{j}e_h(x_j)-\bar t_h$ with $\bar t_h$ the mean training target, and subtracted:
 $\hat e_h=\mathrm{normalize}(e_h-u_h)$.
@@ -336,7 +353,19 @@ Its score $\sum_h w_h\cos(y_h,t_h(i))$ is added to the adapter's score, which ma
 embedding-space correction.
 The 11 hyperparameters $a,\lambda_{1..5},w_{1..5}$ are predicted by a hypernetwork $g_\psi$, an MLP with two hidden layers of 64 units. Its 28 inputs are $\log n$, $\log(m+1)$, $\log k$ of the supplied trials, per-head norms of $u_h$ and of the mean embedding, and per-head leave-one-out retrieval accuracy of~\eqref{eq:post} on the labeled trials at $\lambda\in\{1,30,1000\}$.
 
-\paragraph{Cross-fitted meta-training.}
+\begin{figure}[tbp]
+\centering
+\input{figures/arch_meta.tex}
+\caption{\textbf{The hypernetwork is meta-trained only on embeddings that are out of sample for the backbone, so it sees the shift a new user shows.}
+For LOSO fold $u$, each of the 9 other users $v$ is embedded by the frozen M3 backbone $f_\theta^{(-v)}$ of the fold that held $v$ out (grey); single trials and 2- and 4-viewing averages are stored once with their targets.
+An episode simulates a new user (orange): one of the 9 users, $n$ unlabeled trials log-uniform in $[50,4000]$, $m\in\{0,30,100,300,1000\}$ labeled trials, and single or 2- or 4-viewing averages.
+From 28 statistics computed without gradient, $g_\psi^{(u)}$ (blue) predicts $a$, $\lambda_h$ and $w_h$; the closed-form posterior~\eqref{eq:post} scores 200 single-trial queries of images outside the labeled set (aqua) with a 200-way cross-entropy at temperature 0.05.
+Gradients reach only $\psi$, through $a$, through $\lambda_h$ (via the linear solve) and through $w_h$; 3000 Adam steps (lr $10^{-3}$) of 8 episodes per fold.
+Red, dashed: the earlier design, an input hypernetwork trained jointly with the trunk on its own (in-sample) users, lost 2.16 and 2.83 points (Table~\ref{tab:negative}).}
+\label{fig:arch_meta}
+\end{figure}
+
+\paragraph{Cross-fitted meta-training (Figure~\ref{fig:arch_meta}).}
 The hypernetwork of fold $u$ is meta-trained on the other 9 users only.
 Each of those users' embeddings comes from the backbone of the fold that held that user out, so it is out of sample,
 like a new user's.
@@ -345,25 +374,8 @@ and scores 200 single-trial queries with a 200-way InfoNCE loss (3000 Adam steps
 Hypernetworks trained on the backbone's own training users failed, likely because they co-adapt to users the backbone already fits (Section~\ref{sec:negative}).
 A weak leak remains, since user $v$'s backbone was trained with user $u$, but it touches only 11 hyperparameters.
 
-\begin{table}[t]
-\centering
-\small
-\caption{\textbf{The five models compared.}
-All share the evaluation protocol; ``cal300 adds'' marks what the cal300 track adds to the zero track.}
-\label{tab:models}
-\begin{tabular}{@{}lllll@{}}
-\toprule
-& Encoder & Training input & Zero track & cal300 adds \\
-\midrule
-M0 & ATM-S + reconstruction loss & 1--4-viewing avg. & none & input adapter \\
-M1 & ATM-S + mid-level head, CSLS & 1--4-viewing avg. & input hypernetwork & input adapter \\
-M2 & SESAME reimpl., 5 heads & 4-viewing avg. & recentering & input adapter \\
-M3 & as M2 & 1--4-viewing avg. & recentering & input adapter \\
-M4 & as M3 & 1--4-viewing avg. & recentering & adapter + posterior \\
-\bottomrule
-\end{tabular}
-\end{table}
 
+\FloatBarrier
 \section{Results}
 \label{sec:results}
 
