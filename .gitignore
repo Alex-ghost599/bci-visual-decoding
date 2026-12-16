@@ -57,6 +57,12 @@
 !/report/figs/overview/**
 !/report/*.pdf
 !/report/README.md
+!/report/defence/
+!/report/defence/*.py
+!/report/defence/*.md
+!/report/defence/*.pdf
+!/report/defence/source/
+!/report/defence/source/*.pdf
 !/docs/figures/*.png
 
 # Keep project agent instructions local, even if more Markdown is allowed later.
