@@ -91,6 +91,14 @@ class Page:
             y += size * lead
         return y
 
+    def move(self, rect: fitz.Rect, dy: float):
+        """Move all text inside rect down by dy (up if negative), keeping font, size and colour."""
+        keep = [(s["text"], s["origin"], s["size"], "#%06x" % s["color"], "Bold" in s["font"])
+                for s in self.spans() if fitz.Rect(s["bbox"]) in rect and s["text"].strip()]
+        self.erase_text(rect)
+        for t, (x, y), size, col, bold in keep:
+            self.text(x, y + dy, t, size, col, bold)
+
     def replace(self, old: str, new: str, align: str = "left", x: float | None = None):
         """Replace a whole span in place, keeping its size, colour and weight."""
         for s in self.spans():
@@ -147,8 +155,9 @@ def headlines(doc: fitz.Document):
 def slide3(page: fitz.Page):
     pg = Page(page)
     pg.erase_text(fitz.Rect(520, 228, 910, 420), graphics=True)   # 1-vs-80 table and electrode masking
-    pg.text(529.0, 283.0, "8.32% → 25.15%", 31.0, PLUM, bold=True)
-    pg.para(529.0, 314.0, 372, "ATM-S Top-1 for known users rose about threefold when we averaged 80 "
+    pg.move(fitz.Rect(520, 120, 912, 222), 22)
+    pg.text(529.0, 318.0, "8.32% → 25.15%", 31.0, PLUM, bold=True)
+    pg.para(529.0, 349.0, 372, "ATM-S Top-1 for known users rose about threefold when we averaged 80 "
                                "viewings of each image instead of using one.", 16.4, BODY)
     pg.replace("The timing curve uses within-user template matching. The electrode experiment measures "
                "new-user validation accuracy.",
@@ -219,7 +228,9 @@ def slide7(page: fitz.Page):
 def slide8(page: fitz.Page):
     pg = Page(page)
     pg.replace("M0 baseline", "ATM-S")
-    pg.replace("M4 final model", "Final model")
+    pg.erase_text(fitz.Rect(328, 140, 341, 153), graphics=True)          # old legend dot (before new text)
+    pg.replace("M4 final model", "Final model", x=313.0)
+    page.draw_circle((304.0, 146.5), 3.86, color=None, fill=rgb(PINK))
     pg.replace("Participants ranked by M4 accuracy with 300 labels",
                "Participants ranked by final-model accuracy", align="center", x=262)
     pg.replace("M0   ATM-S baseline", "ATM-S baseline")
@@ -311,7 +322,7 @@ def slide12(page: fitz.Page):
     pg.erase_text(fitz.Rect(476, 225, 484, 380), graphics=True)  # the old two-column divider
     W, SOFT = "#ffffff", "#fdd6e8"
     pg.text(851.6, 72.6, "CONCLUSIONS     /     OUTLOOK", 12.6, W, bold=True, align="right")
-    pg.text(48.2, 160.0, "A shared decoder adapts to a new user in minutes", 34.0, W, bold=True)
+    pg.text(48.2, 178.0, "A shared decoder adapts to a new user in minutes", 34.0, W, bold=True)
     cols = [
         ("MORE PEOPLE (PROJECTED)", "11.4–14.8%",
          "With 36 people (about 350 lab hours), the two fits project this validation Top-1. "
@@ -344,6 +355,7 @@ def main():
     headlines(doc)
     slide3(doc[2])
     slide7(doc[6])
+    Page(doc[5]).move(fitz.Rect(575, 362, 912, 452), -18)   # slide 6: even gaps in the right column
     slide8(doc[7])
     slide11(doc[10])
     slide12(doc[11])
