@@ -13,7 +13,8 @@ Every change uses the deck's own font (HarmonyOS Sans), colours and layout:
       structured adapters for each person, refined by a few label-free test-time steps) and the evidence for it.
 
 Usage: python report/defence/patch_deck.py   (needs pymupdf and matplotlib; fonts from FONT_DIR)
-Output: report/defence/EEG_Visual_Decoding_Main_v2.pdf
+Output: report/defence/EEG_Visual_Decoding_Defence.pdf: 10 slides, a thank-you slide, a clickable Q&A index,
+        then Q&A 1-20 (the team's Q&A deck) and Q&A 21-22 (main slides 3 and 10, moved out of the talk).
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from matplotlib import font_manager
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "source" / "01_EEG_Visual_Decoding_Main.pdf"
-OUT = HERE / "EEG_Visual_Decoding_Main_v2.pdf"
+OUT = HERE / "EEG_Visual_Decoding_Defence.pdf"
 FONT_DIR = Path("/workspace/caches/fonts/harmonyos")
 REG, BOLD = FONT_DIR / "HarmonyOS_Sans_Regular.ttf", FONT_DIR / "HarmonyOS_Sans_Bold.ttf"
 
@@ -359,7 +360,7 @@ def slide4(page: fitz.Page):
         ("Better training recipe", "+13.45", PLUM, "1–4 trial averages, warm-up and a regression loss."),
         ("One model for all ten people", "+3.90", PLUM, "Joint training, then a small adapter per person."),
         ("Target and score correction", "+18.20", PINK,
-         "A middle CLIP layer (+6.45, slide 5) and score correction (+11.75, slide 6)."),
+         "A middle CLIP layer (+6.45, slide 4) and score correction (+11.75, slide 5)."),
     ]
     y = 160.0
     for title, gain, col, body in blocks:
@@ -427,7 +428,7 @@ def slide5(page: fitz.Page):
     # right column
     blocks = [
         ("Why a middle layer?", "+6.45", PINK,
-         "Image information in the EEG peaks about 110 ms after onset (slide 3), likely while vision is "
+         "Image information in the EEG peaks about 110 ms after onset (Q&A 21), likely while vision is "
          "still mid-level."),
         ("A caveat", "", PLUM, "That run also dropped the text loss, so the 6.45 points combine both changes."),
     ]
@@ -503,7 +504,6 @@ def slide10(page: fitz.Page):
 
 # ---------------------------------------------------------------- Q&A deck: "trials" instead of "viewings"
 QA_SRC = HERE / "source" / "02_EEG_Visual_Decoding_QA.pdf"
-QA_OUT = HERE / "EEG_Visual_Decoding_QA_v2.pdf"
 
 
 def qa_deck():
@@ -513,8 +513,8 @@ def qa_deck():
     Page(doc[10]).replace("1, 2 or 4 viewings per example.", "1, 2 or 4 trials per example.")
     Page(doc[17]).replace("noise term a/k falls as the number of viewings k",
                           "noise term a/k falls as the number of trials k")
-    doc.save(QA_OUT, garbage=3, deflate=True)
-    print("wrote", QA_OUT)
+    Page(doc[19]).replace("One M4 run   /", "Final run   /")
+    return doc
 
 
 # ---------------------------------------------------------------- shorter text on slides 2, 8, 9, 10, 11
@@ -630,6 +630,101 @@ def slide12(page: fitz.Page):
                          "image generation), then test it on EEG.", 12.0, NOTE)
 
 
+# ---------------------------------------------------------------- one file: 10 slides, thank-you, then all Q&A
+MAIN_ORDER = [0, 1, 3, 4, 5, 6, 7, 8, 10, 11]          # slides 3 and 10 move to the Q&A section
+MOVED = [(2, 21), (9, 22)]                               # (page in the patched main deck, Q&A number)
+
+
+def headline(page: fitz.Page) -> str:
+    """The slide title: the largest text near the top (titles sit at y < 120 on every layout)."""
+    big = [(s["size"], s["text"].strip()) for b in page.get_text("dict")["blocks"] for l in b.get("lines", [])
+           for s in l["spans"] if s["text"].strip() and s["bbox"][1] < 120 and s["size"] > 25]
+    return max(big)[1]
+
+
+def number_span(page: fitz.Page):
+    for s in Page(page).spans():
+        if s["text"].strip().isdigit() and s["size"] > 16 and s["bbox"][0] > 850:
+            return s
+
+
+def set_number(page: fitz.Page, new: str) -> fitz.Rect:
+    """Replace the slide number (a 17.3-pt bold span at the right edge); return its area."""
+    pg, s = Page(page), number_span(page)
+    r = fitz.Rect(s["bbox"])
+    pg.erase_text(fitz.Rect(r.x0 - 0.5, r.y0 + 1, r.x1 + 0.5, r.y1 - 1))
+    pg.text(r.x1, s["origin"][1], new, s["size"], "#%06x" % s["color"], True, "right")
+    return fitz.Rect(r.x1 - 30, r.y0, r.x1, r.y1)
+
+
+def as_qa(page: fitz.Page, number: int):
+    """Give a main-deck slide the Q&A look: crumb shifted left, 'Q&A' tag, Q&A number."""
+    pg = Page(page)
+    crumb = next(s for s in pg.spans() if s["size"] < 13 and s["bbox"][1] < 60 and "/" in s["text"])
+    pg.replace(crumb["text"].strip(), crumb["text"].strip(), align="right", x=792.0)
+    pg.text(853.0, crumb["origin"][1], "Q&A", 12.2, PLUM, bold=True, align="right")
+    set_number(page, str(number))
+
+
+def thank_you(page: fitz.Page):
+    """Built on the dark conclusion page: background and white logo kept."""
+    pg = Page(page)
+    pg.erase_text(fitz.Rect(30, 40, 930, 530), graphics=True)
+    W = "#ffffff"
+    pg.text(48.2, 250.0, "Thank you!", 60.0, W, bold=True)
+    pg.text(48.2, 310.0, "Any questions?", 34.0, W)
+    pg.text(48.2, 420.0, "Known users: 37.25% → 60.70% with 80 trials.     New users: 3.66% → 9.51% from one trial.",
+            16.5, W)
+    pg.text(48.2, 471.0, "Alex and Sergei", 16.2, W, bold=True)
+
+
+def assemble(main: fitz.Document, qa: fitz.Document) -> fitz.Document:
+    out = fitz.open()
+    for i in MAIN_ORDER:
+        out.insert_pdf(main, from_page=i, to_page=i)
+    for k in range(1, len(MAIN_ORDER)):
+        set_number(out[k], str(k + 1))
+    out.insert_pdf(fitz.open(SRC), from_page=11, to_page=11)  # dark conclusion page as the thank-you template
+    thank_you(out[len(out) - 1])
+    out.insert_pdf(fitz.open(SRC), from_page=10, to_page=10)  # clean white page for the Q&A index
+    index_no = len(out) - 1
+    first = len(out)
+    out.insert_pdf(qa)                                         # Q&A 1-20
+    for page_no, number in MOVED:                              # Q&A 21-22
+        out.insert_pdf(main, from_page=page_no, to_page=page_no)
+        as_qa(out[len(out) - 1], number)
+    entries = []
+    for n in range(first, len(out)):
+        s = number_span(out[n])
+        r = fitz.Rect(s["bbox"])
+        out[n].insert_link({"kind": fitz.LINK_GOTO, "from": fitz.Rect(r.x1 - 30, r.y0, r.x1, r.y1),
+                            "page": index_no})                 # the number jumps back to the index
+        entries.append((s["text"].strip(), headline(out[n]), n))
+
+    page = out[index_no]
+    pg = Page(page)
+    pg.erase_text(fitz.Rect(40, 20, 920, 481), graphics=True)
+    pg.erase_text(fitz.Rect(40, 489, 920, 535), graphics=True)
+    pg.text(852.0, 48.5, "Q&A", 12.2, PLUM, bold=True, align="right")
+    pg.text(56.0, 104.5, "Answers to likely questions", 30.4, INK, bold=True)
+    half = (len(entries) + 1) // 2
+    for k, (num, title, target) in enumerate(entries):
+        col, row = divmod(k, half)
+        x, y = 56 + col * 430, 146.0 + row * 30.0
+        r = fitz.Rect(x, y - 15, x + 418, y + 8)
+        if row % 2 == 0:
+            page.draw_rect(r, color=None, fill=rgb(ROWPINK))
+        pg.text(x + 8, y, num, 12.5, PLUM, bold=True)
+        t = title
+        while pg.width(t, 12.0) > 372:
+            t = t[:-2].rstrip() + "…"
+        pg.text(x + 38, y, t, 12.0, "#262626")
+        page.insert_link({"kind": fitz.LINK_GOTO, "from": r, "page": target})
+    pg.text(56.2, 504.5, "Click a line to open that slide. Click the number on a Q&A slide to return here.",
+            12.0, NOTE)
+    return out
+
+
 def main():
     doc = fitz.open(SRC)
     headlines(doc)
@@ -650,10 +745,10 @@ def main():
     doc.delete_page(11)                                         # the dark outlook slide
     doc.insert_pdf(fitz.open(SRC), from_page=10, to_page=10)    # clean white page as the template
     slide12(doc[11])
-    doc.set_metadata({**doc.metadata, "title": "EEG visual decoding in known and new users — Presentation (v2)"})
-    doc.save(OUT, garbage=3, deflate=True)
-    print("wrote", OUT)
-    qa_deck()
+    out = assemble(doc, qa_deck())
+    out.set_metadata({**doc.metadata, "title": "EEG visual decoding in known and new users"})
+    out.save(OUT, garbage=3, deflate=True)
+    print("wrote", OUT, len(out), "pages")
 
 
 if __name__ == "__main__":

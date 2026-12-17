@@ -1,8 +1,10 @@
-# Speaker notes: EEG_Visual_Decoding_Main_v2.pdf
+# Speaker notes: EEG_Visual_Decoding_Defence.pdf
 
-The deck was exported from Impress, so these notes are kept here, ready to paste into the presenter notes.
+One file: slides 1–10 for the talk (about 7 minutes, roughly 40 seconds each), slide 11 "Thank you! Any
+questions?", then a clickable Q&A index and Q&A 1–22. Q&A 21 and 22 are the timing slide and the headset slide
+that used to be in the talk. These notes are ready to paste into the presenter notes.
 
-## Slide 10: On a consumer headset, accuracy fell far below the lab
+## Slide 8: Averaging trials raised accuracy but slowed decisions
 
 **If asked: "How many training people would it take to reach 75% or 90%?"**
 
@@ -14,7 +16,7 @@ more trials per decision, which is what this slide shows.
     (2,100 lab hours) and 30% needs about 7,400 people. 75% would need about 5 × 10^10 people, more than
     exist.
   - If it levels off, it tops out near 11.7% and never reaches either target.
-- The bars on this slide show where the accuracy comes from: averaging trials.
+- The accuracy comes from averaging trials (this slide; bars by condition in Q&A 22).
   - A new user with 80 trials averaged reaches 50.67%, against 9.51% with one trial.
   - A known user with 80 trials reaches 60.70%.
   - On the consumer headset, 80 trials give 10.15% (one trial: 1.49%).
@@ -26,7 +28,7 @@ more trials per decision, which is what this slide shows.
 One sentence if time is short: "Far more people than exist, if we only add training data. Averaging more
 trials is what raises accuracy, from 9.5% with one trial to about 50% with 80."
 
-## Slide 12: Next, we would predict and refine each person's adapter
+## Slide 10: Next, we would predict and refine each person's adapter
 
 **What to say (about 1 minute)**
 
@@ -69,24 +71,24 @@ problems are timing (when each fixation starts) and eye-movement artifacts in th
 - **Slide 2:** EEG was recorded at 1,000 Hz, filtered at 0.1–100 Hz by the recording system and
   resampled to 250 Hz. We used 0–996 ms after image onset: 63 channels × 250 samples. Each test image is
   a different concept, and a Top-1 hit means the correct image ranks first among 200.
-- **Slide 4:** the training recipe also used each image once per batch and a cosine learning-rate
+- **Slide 3:** the training recipe also used each image once per batch and a cosine learning-rate
   schedule. Joint training ran up to 20 epochs, then each person's copy was fine-tuned for up to 8.
-- **Slide 5:** block −4 gives one vector per image: we averaged the 1,280-dimensional patch vectors and
+- **Slide 4:** block −4 gives one vector per image: we averaged the 1,280-dimensional patch vectors and
   normalized the result.
-- **Slide 7:** the hypernetwork is trained across people, so a new person needs no manual tuning. Data
+- **Slide 6:** the hypernetwork is trained across people, so a new person needs no manual tuning. Data
   counts alone explain 76% of its gain over one shared setting; the person's EEG statistics add 0.17
   points. Each training person is embedded by an encoder that never saw them.
-- **Slide 8:** with the same trained model, score correction alone raised Top-1 from 8.96% to 9.51% and
+- **Slide 7:** with the same trained model, score correction alone raised Top-1 from 8.96% to 9.51% and
   helped nine of ten users. Both settings use 4,000 unlabeled trials; the second adds 300 labeled trials.
-- **Slide 9:** at five images per second with no breaks, the bit rate is 84 bits per minute with one
+- **Slide 8:** at five images per second with no breaks, the bit rate is 84 bits per minute with one
   trial, 75 with five and 11 with 80. This assumes no pauses or processing delay, so treat it as an upper
   bound.
-- **Slide 10:** with 300 labels, lab EEG gives 9.51% (one trial) and 50.67% (80 trials); the consumer
+- **Q&A 22 (headset):** with 300 labels, lab EEG gives 9.51% (one trial) and 50.67% (80 trials); the consumer
   headset gives 1.49% and 10.15%. Without any alignment the headset reached 0.77% and 3.02%.
-- **Slide 11:** the main test used 4,000 unlabeled and 300 labeled trials. On shared H100 GPUs, training
+- **Slide 9:** the main test used 4,000 unlabeled and 300 labeled trials. On shared H100 GPUs, training
   took about 13 minutes per fold for the baseline and 32 minutes for our final model. Lab time excludes cap
   setup.
-- **Slide 12:** the evidence for the proposal:
+- **Slide 10:** the evidence for the proposal:
   - 93.5% of the variation in a person's average EEG embedding is between people, 0.05% between days;
   - predicting 11 settings worked with nine people, while a full 63×63 adapter lost 2.2–2.8 points;
   - label-free corrections already helped (recentering +0.41, score correction +11.75);
