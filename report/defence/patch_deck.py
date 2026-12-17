@@ -9,8 +9,8 @@ Every change uses the deck's own font (HarmonyOS Sans), colours and layout:
   8   the M0-M4 shorthand is replaced by the model names (legend, axis note, table, headline).
   11  becomes the scaling slide: the calibration table stays; the cohort table is replaced by the forecast chart
       (validation Top-1 with 300 labels on four held-out users against training people, both fitted curves).
-  12  becomes conclusion and outlook: what more people, short calibration and more viewings could give,
-      and the open questions.
+  12  becomes the proposed next step: what we did, what we would try next (a hypernetwork that predicts
+      structured adapters for each person, refined by a few label-free test-time steps) and the evidence for it.
 
 Usage: python report/defence/patch_deck.py   (needs pymupdf and matplotlib; fonts from FONT_DIR)
 Output: report/defence/EEG_Visual_Decoding_Main_v2.pdf
@@ -313,41 +313,75 @@ def slide11(page: fitz.Page):
                          "person and excludes cap setup. Both curves fit 2–9 people equally well.", 12.0, NOTE)
 
 
-# ---------------------------------------------------------------- slide 12: conclusion and outlook
+# ---------------------------------------------------------------- slide 12: proposed next step
 def slide12(page: fitz.Page):
+    """Built on a clean copy of a white content page (logo and footer rule kept)."""
     pg = Page(page)
-    pg.erase_text(fitz.Rect(560, 55, 870, 80))
-    pg.erase_text(fitz.Rect(40, 105, 905, 450))
-    pg.erase_text(fitz.Rect(40, 490, 905, 515))
-    pg.erase_text(fitz.Rect(476, 225, 484, 380), graphics=True)  # the old two-column divider
-    W, SOFT = "#ffffff", "#fdd6e8"
-    pg.text(851.6, 72.6, "CONCLUSIONS     /     OUTLOOK", 12.6, W, bold=True, align="right")
-    pg.text(48.2, 178.0, "A shared decoder adapts to a new user in minutes", 34.0, W, bold=True)
-    cols = [
-        ("MORE PEOPLE (PROJECTED)", "11.4–14.8%",
-         "With 36 people (about 350 lab hours), the two fits project this validation Top-1. "
-         "They agree only up to nine people."),
-        ("SHORT CALIBRATION", "2 min",
-         "On validation, 300 labeled trials matched the 25-min test setup. The hypernetwork sets "
-         "the correction, and the encoder stays fixed."),
-        ("MORE VIEWINGS", "9.5% → 27%",
-         "Five viewings (1 s) per decision raised Top-1 from 9.5% to 27%. A consumer headset "
-         "reached 1.49% with one viewing."),
+    pg.erase_text(fitz.Rect(40, 20, 920, 481), graphics=True)
+    pg.erase_text(fitz.Rect(40, 489, 920, 535), graphics=True)
+    pg.text(852.0, 48.5, "NEXT STEP     /     PROPOSAL", 12.2, NOTE, bold=True, align="right")
+    pg.text(904.4, 49.0, "12", 17.3, PLUM, bold=True, align="right")
+    pg.text(56.0, 104.5, "Next, we would predict and refine each person’s adapter", 30.4, INK, bold=True)
+    pg.text(56.0, 134.0, "So far, a per-person correction raised new users’ single-trial Top-1 from 3.66% to "
+                         "9.51% with 300 labels.", 15.0, BODY)
+
+    # pipeline diagram
+    LINE, BOXC = "#e7c9da", ROWPINK
+
+    def box(r, title, lines, fill=BOXC, tcol=PLUM, bcol=BODY, edge=LINE):
+        page.draw_rect(r, color=rgb(edge), fill=rgb(fill), width=0.8, radius=0.08)
+        pg.text(r.x0 + 10, r.y0 + 19, title, 14.0, tcol, bold=True)
+        y = r.y0 + 37
+        for ln in lines:
+            pg.text(r.x0 + 10, y, ln, 12.2, bcol)
+            y += 15.5
+
+    top, h = 156, 118
+    i1 = fitz.Rect(56, top, 222, top + 54)
+    i2 = fitz.Rect(56, top + 64, 222, top + h)
+    box(i1, "New person’s EEG", ["unlabeled, under a minute"])
+    box(i2, "Images to rank", ["unlabeled gallery"])
+    hn = fitz.Rect(254, top + 14, 404, top + h - 14)
+    page.draw_rect(hn, color=rgb(PLUM), fill=rgb(PLUM), width=0.8, radius=0.1)
+    pg.text((hn.x0 + hn.x1) / 2, hn.y0 + 34, "Hypernetwork", 15.5, "#ffffff", bold=True, align="center")
+    pg.text((hn.x0 + hn.x1) / 2, hn.y0 + 54, "trained across", 12.2, "#fdd6e8", align="center")
+    pg.text((hn.x0 + hn.x1) / 2, hn.y0 + 69, "many people", 12.2, "#fdd6e8", align="center")
+    ad = fitz.Rect(436, top, 690, top + h)
+    box(ad, "Structured adapters", ["EEG side: factorised over electrodes", "and time (Kronecker)",
+                                    "Similarity side: per-feature scaling", "(Hadamard) plus a low-rank term",
+                                    "Rotation symmetry of the score built in"])
+    tt = fitz.Rect(722, top, 904, top + h)
+    box(tt, "A few test-time steps", ["without labels:", "recentering and", "balancing how often",
+                                      "each image is retrieved"])
+    grey = "#9a8f95"
+    for r in (i1, i2):
+        arrow(page, (r.x1 + 2, (r.y0 + r.y1) / 2), (hn.x0 - 3, (hn.y0 + hn.y1) / 2), grey, 1.2, 6)
+    arrow(page, (hn.x1 + 2, (hn.y0 + hn.y1) / 2), (ad.x0 - 3, (ad.y0 + ad.y1) / 2), grey, 1.2, 6)
+    arrow(page, (ad.x1 + 2, (ad.y0 + ad.y1) / 2), (tt.x0 - 3, (tt.y0 + tt.y1) / 2), grey, 1.2, 6)
+    pg.text(56.0, top + h + 22, "The hypernetwork is trained through these steps, so it learns a starting point "
+                                "that refines well.", 12.2, NOTE)
+
+    # evidence from our results
+    page.draw_line((56, 312), (904, 312), color=rgb("#e2dde0"), width=0.6)
+    pg.text(56.0, 332.0, "Why we expect it to work", 17.0, "#101010", bold=True)
+    items = [
+        ("93.5%", "of the variation in a person’s average EEG embedding lies between people, and only 0.05% "
+                  "between days."),
+        ("11 vs 3,969 outputs", "Predicting 11 settings from nine people worked. Predicting a full 63×63 adapter "
+                                "lost 2.2–2.8 points."),
+        ("+0.41 and +11.75", "Label-free corrections at test time already helped: recentering on 50 trials "
+                             "(new users) and balancing retrieved images (known users)."),
+        ("+2 per doubling", "Top-1 rose about 2 points each time we doubled the training people, from 2 to "
+                            "9 people."),
     ]
-    x0, colw, gap = 48.2, 262, 26
-    page.draw_rect(fitz.Rect(36, 222, 924, 415), color=None, fill=(0.25, 0.02, 0.12), fill_opacity=0.22,
-                   radius=0.04)
-    for i, (lab, big, body) in enumerate(cols):
-        x = x0 + i * (colw + gap)
-        pg.text(x, 245.0, lab, 14.3, W, bold=True)
-        pg.text(x, 290.0, big, 30.7, W, bold=True)
-        pg.para(x, 326.0, colw, body, 15.0, W)
-        if i:
-            page.draw_line((x - gap / 2, 233), (x - gap / 2, 405), color=rgb("#e9a9c8"), width=0.8)
-    pg.text(48.2, 446.0, "We do not yet know if accuracy keeps rising or if calibration lasts for weeks.",
-            18.4, W, bold=True)
-    pg.text(48.2, 504.5, "Known user 37.25% → 60.70% (80 trials)  •  New user 3.66% → 9.51% (one trial)  •  "
-                         "Test Top-1 among 200 images, chance 0.50%", 11.8, W)
+    for k, (big, text) in enumerate(items):
+        x = 56.0 if k % 2 == 0 else 496.0
+        y = 361.0 if k < 2 else 424.0
+        pg.text(x, y, big, 17.0, PLUM, bold=True)
+        pg.para(x, y + 18, 408, text, 13.0, BODY, lead=1.2)
+    pg.para(56.2, 503.0, 848, "To test it, we would first measure what a fully supervised structured adapter gains "
+                              "on our ten people. Then we would train the predictor on more people recorded on one "
+                              "device.", 12.0, NOTE)
 
 
 def main():
@@ -358,6 +392,8 @@ def main():
     Page(doc[5]).move(fitz.Rect(575, 362, 912, 452), -18)   # slide 6: even gaps in the right column
     slide8(doc[7])
     slide11(doc[10])
+    doc.delete_page(11)                                         # the dark outlook slide
+    doc.insert_pdf(fitz.open(SRC), from_page=10, to_page=10)    # clean white page as the template
     slide12(doc[11])
     doc.set_metadata({**doc.metadata, "title": "EEG visual decoding in known and new users — Presentation (v2)"})
     doc.save(OUT, garbage=3, deflate=True)
