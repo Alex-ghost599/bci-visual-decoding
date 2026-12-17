@@ -63,3 +63,31 @@ visual input is recorded (a screen capture, or a scene camera with eye tracking)
 vision-language model's labels can be computed offline for what the person looked at. That turns
 naturalistic recordings, such as movie watching or everyday viewing, into training data. The open
 problems are timing (when each fixation starts) and eye-movement artifacts in the EEG.
+
+## Details moved off the slides (for questions)
+
+- **Slide 2:** EEG was recorded at 1,000 Hz, filtered at 0.1–100 Hz by the recording system and
+  resampled to 250 Hz. We used 0–996 ms after image onset: 63 channels × 250 samples. Each test image is
+  a different concept, and a Top-1 hit means the correct image ranks first among 200.
+- **Slide 4:** the training recipe also used each image once per batch and a cosine learning-rate
+  schedule. Joint training ran up to 20 epochs, then each person's copy was fine-tuned for up to 8.
+- **Slide 5:** block −4 gives one vector per image: we averaged the 1,280-dimensional patch vectors and
+  normalized the result.
+- **Slide 7:** the hypernetwork is trained across people, so a new person needs no manual tuning. Data
+  counts alone explain 76% of its gain over one shared setting; the person's EEG statistics add 0.17
+  points. Each training person is embedded by an encoder that never saw them.
+- **Slide 8:** with the same trained model, score correction alone raised Top-1 from 8.96% to 9.51% and
+  helped nine of ten users. Both settings use 4,000 unlabeled trials; the second adds 300 labeled trials.
+- **Slide 9:** at five images per second with no breaks, the bit rate is 84 bits per minute with one
+  trial, 75 with five and 11 with 80. This assumes no pauses or processing delay, so treat it as an upper
+  bound.
+- **Slide 10:** with 300 labels, lab EEG gives 9.51% (one trial) and 50.67% (80 trials); the consumer
+  headset gives 1.49% and 10.15%. Without any alignment the headset reached 0.77% and 3.02%.
+- **Slide 11:** the main test used 4,000 unlabeled and 300 labeled trials. On shared H100 GPUs, training
+  took about 13 minutes per fold for the baseline and 32 minutes for our final model. Lab time excludes cap
+  setup.
+- **Slide 12:** the evidence for the proposal:
+  - 93.5% of the variation in a person's average EEG embedding is between people, 0.05% between days;
+  - predicting 11 settings worked with nine people, while a full 63×63 adapter lost 2.2–2.8 points;
+  - label-free corrections already helped (recentering +0.41, score correction +11.75);
+  - Top-1 rose about 2 points per doubling of training people.

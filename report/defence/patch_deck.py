@@ -99,6 +99,15 @@ class Page:
         for t, (x, y), size, col, bold in keep:
             self.text(x, y + dy, t, size, col, bold)
 
+    def drop(self, old: str):
+        """Remove a whole span of text."""
+        for s in self.spans():
+            if s["text"].strip() == old:
+                r = fitz.Rect(s["bbox"])
+                self.erase_text(fitz.Rect(r.x0 + 0.5, r.y0 + 1, r.x1 - 0.5, r.y1 - 1))
+                return
+        raise KeyError(old)
+
     def replace(self, old: str, new: str, align: str = "left", x: float | None = None):
         """Replace a whole span in place, keeping its size, colour and weight."""
         for s in self.spans():
@@ -172,30 +181,19 @@ def slide7(page: fitz.Page):
     pg = Page(page)
     pg.replace("Adapting a shared encoder to a new user", "We train the decoder once and adapt it to each person")
     pg.erase_text(fitz.Rect(40, 68, 920, 419), graphics=True)
-    PLUMC, MAG = PLUM, MAGENTA
+    pg.replace("We held out 200 concepts for validation. The test user can still influence the correction network "
+               "through other folds (Q&A slide 11).",
+               "The test person can still influence the hypernetwork through other folds (Q&A 11).")
+    rows = [("Once, on nine people", PLUM, "train a shared encoder and the hypernetwork"),
+            ("For each new person", MAGENTA, "recenter  →  fit a small input adapter  →  add a ridge correction")]
+    y = 82
+    for lab, col, txt in rows:
+        page.draw_rect(fitz.Rect(56, y, 904, y + 34), color=None, fill=rgb(ROWPINK), radius=0.2)
+        pg.text(70.0, y + 22.5, lab, 15.5, col, bold=True)
+        pg.text(262.0, y + 22.5, txt, 15.0, BODY)
+        y += 42
 
-    def steps(x, y, w, color, items):
-        for k, t in enumerate(items, 1):
-            pg.text(x, y, str(k), 15.5, color, bold=True)
-            y = pg.para(x + 22, y, w - 22, t, 15.0, BODY) + 6
-        return y
-
-    pg.text(56.0, 98.0, "Once, on nine people", 20.0, PLUMC, bold=True)
-    steps(56.0, 124.0, 400, PLUMC, [
-        "Train a shared encoder to predict features from middle layers of four vision models.",
-        "Train a hypernetwork on simulated new people. Each is embedded by an encoder that never saw them.",
-    ])
-    pg.text(500.0, 98.0, "For each new person", 20.0, MAG, bold=True)
-    steps(500.0, 124.0, 404, MAG, [
-        "Subtract the person’s average offset, estimated from unlabeled trials.",
-        "Fit a small input adapter on 300 labeled trials.",
-        "Add a ridge correction whose settings come from the hypernetwork.",
-    ])
-    page.draw_line((480, 86), (480, 222), color=rgb("#d3cdd0"), width=0.8)
-
-    # hypernetwork diagram
-    page.draw_line((56, 230), (904, 230), color=rgb("#e2dde0"), width=0.6)
-    pg.text(56.0, 250.0, "The hypernetwork reads the person’s calibration data and sets 11 correction settings",
+    pg.text(56.0, 200.0, "The hypernetwork reads the person’s calibration data and sets 11 correction settings",
             16.5, "#101010", bold=True)
     ins = [("How much data", "trial counts, labeled and unlabeled"),
            ("How far the person is", "size of the offset and of the mean embedding"),
@@ -203,27 +201,25 @@ def slide7(page: fitz.Page):
     outs = [("How much offset to remove", "1 setting"),
             ("How much to trust the labels", "1 penalty per visual target (5)"),
             ("How much each target counts", "1 weight per visual target (5)")]
-    bw, bh, gap, y0 = 268, 36, 5, 260
-    mid = fitz.Rect(372, 282, 588, 356)
+    bw, bh, gap, y0 = 282, 44, 9, 220
+    mid = fitz.Rect(372, 238, 588, 352)
     for k, (t, d) in enumerate(ins):
         r = fitz.Rect(56, y0 + k * (bh + gap), 56 + bw, y0 + k * (bh + gap) + bh)
         page.draw_rect(r, color=rgb("#e7c9da"), fill=rgb(ROWPINK), width=0.8, radius=0.12)
-        pg.text(r.x0 + 10, r.y0 + 15, t, 13.2, PLUMC, bold=True)
-        pg.text(r.x0 + 10, r.y0 + 30, d, 12.2, BODY)
-        arrow(page, (r.x1 + 2, (r.y0 + r.y1) / 2), (mid.x0 - 2, mid.y0 + 13 + k * 24), "#9a8f95", 1.1, 6)
-    page.draw_rect(mid, color=rgb(PLUMC), fill=rgb(PLUMC), width=0.8, radius=0.1)
-    pg.text((mid.x0 + mid.x1) / 2, mid.y0 + 25, "Hypernetwork", 17.0, "#ffffff", bold=True, align="center")
-    pg.text((mid.x0 + mid.x1) / 2, mid.y0 + 45, "28 numbers in, 11 settings out", 12.5, "#ffffff",
-            align="center")
-    pg.text((mid.x0 + mid.x1) / 2, mid.y0 + 62, "6,731 weights", 12.5, "#fdd6e8", align="center")
+        pg.text(r.x0 + 11, r.y0 + 18, t, 14.0, PLUM, bold=True)
+        pg.text(r.x0 + 11, r.y0 + 35, d, 12.5, BODY)
+        arrow(page, (r.x1 + 2, (r.y0 + r.y1) / 2), (mid.x0 - 2, mid.y0 + 22 + k * 35), "#9a8f95", 1.1, 6)
+    page.draw_rect(mid, color=rgb(PLUM), fill=rgb(PLUM), width=0.8, radius=0.1)
+    cx = (mid.x0 + mid.x1) / 2
+    pg.text(cx, mid.y0 + 42, "Hypernetwork", 18.0, "#ffffff", bold=True, align="center")
+    pg.text(cx, mid.y0 + 64, "28 numbers in, 11 settings out", 12.8, "#ffffff", align="center")
+    pg.text(cx, mid.y0 + 82, "6,731 weights", 12.8, "#fdd6e8", align="center")
     for k, (t, d) in enumerate(outs):
         r = fitz.Rect(904 - bw, y0 + k * (bh + gap), 904, y0 + k * (bh + gap) + bh)
         page.draw_rect(r, color=rgb("#e7c9da"), fill=rgb(ROWPINK), width=0.8, radius=0.12)
-        pg.text(r.x0 + 10, r.y0 + 15, t, 13.2, MAG, bold=True)
-        pg.text(r.x0 + 10, r.y0 + 30, d, 12.2, BODY)
-        arrow(page, (mid.x1 + 2, mid.y0 + 14 + k * 24), (r.x0 - 2, (r.y0 + r.y1) / 2), "#9a8f95", 1.1, 6)
-    pg.para(56.0, 401.0, 848, "It is trained across people, so a new person needs no manual tuning. Data counts "
-                             "alone explain 76% of its gain over one shared setting.", 13.5, BODY)
+        pg.text(r.x0 + 11, r.y0 + 18, t, 14.0, MAGENTA, bold=True)
+        pg.text(r.x0 + 11, r.y0 + 35, d, 12.5, BODY)
+        arrow(page, (mid.x1 + 2, mid.y0 + 22 + k * 35), (r.x0 - 2, (r.y0 + r.y1) / 2), "#9a8f95", 1.1, 6)
 
 
 # ---------------------------------------------------------------- slide 8: no M0-M4 shorthand
@@ -360,15 +356,10 @@ def slide4(page: fitz.Page):
     pg.text(56.0, 150.0, "TEST TOP-1 (%) AFTER EACH CHANGE", 13.2, PLUM, bold=True)
     page.show_pdf_page(fitz.Rect(50, 160, 520, 476), staircase_chart(470, 316), 0)
     blocks = [
-        ("Better training recipe", "+13.45", PLUM,
-         "We averaged 1–4 trials per training example, used each image once per batch, warmed up the "
-         "learning rate and added a regression loss."),
-        ("One model for all ten people", "+3.90", PLUM,
-         "We trained jointly on all ten people, then fine-tuned a copy for each person with a small input "
-         "adapter."),
+        ("Better training recipe", "+13.45", PLUM, "1–4 trial averages, warm-up and a regression loss."),
+        ("One model for all ten people", "+3.90", PLUM, "Joint training, then a small adapter per person."),
         ("Target and score correction", "+18.20", PINK,
-         "A middle CLIP layer as the target added 6.45 points (slide 5). Correcting for images retrieved "
-         "too often added 11.75 (slide 6)."),
+         "A middle CLIP layer (+6.45, slide 5) and score correction (+11.75, slide 6)."),
     ]
     y = 160.0
     for title, gain, col, body in blocks:
@@ -437,11 +428,8 @@ def slide5(page: fitz.Page):
     blocks = [
         ("Why a middle layer?", "+6.45", PINK,
          "Image information in the EEG peaks about 110 ms after onset (slide 3), likely while vision is "
-         "still mid-level. The final embedding is more semantic."),
-        ("One vector per image", "", PLUM,
-         "We averaged the 1,280-dimensional patch vectors of block −4 and normalized the result."),
-        ("A caveat", "", PLUM,
-         "That run also dropped the text loss, so the 6.45 points combine both changes."),
+         "still mid-level."),
+        ("A caveat", "", PLUM, "That run also dropped the text loss, so the 6.45 points combine both changes."),
     ]
     y = 160.0
     for title, gain, col, body in blocks:
@@ -449,7 +437,7 @@ def slide5(page: fitz.Page):
         pg.text(552.0, y + 2, title, 16.0, col, bold=True)
         if gain:
             pg.text(904.0, y + 2, gain, 16.0, col, bold=True, align="right")
-        y = pg.para(552.0, y + 24, 352, body, 13.6, BODY, lead=1.22) + 30
+        y = pg.para(552.0, y + 24, 352, body, 13.6, BODY, lead=1.22) + 52
 
 
 # ---------------------------------------------------------------- slide 9: "trials" instead of "viewings"
@@ -529,6 +517,59 @@ def qa_deck():
     print("wrote", QA_OUT)
 
 
+# ---------------------------------------------------------------- shorter text on slides 2, 8, 9, 10, 11
+def slide2(page: fitz.Page):
+    pg = Page(page)
+    pg.replace("100 ms per image, then", "100 ms on, 100 ms off")
+    pg.drop("100 ms of blank screen.")
+    pg.replace("EEG was recorded at 1,000 Hz and", "63 electrodes, first second")
+    pg.replace("resampled to 250 Hz.", "Orange: rear electrodes")
+    pg.drop("Orange marks the rear electrodes.")
+    pg.replace("Each image represents a different", "Top-1: the right image ranks first")
+    pg.drop("concept. A Top-1 hit means the")
+    pg.drop("correct image ranks first.")
+    pg.drop("The recording system filtered EEG at 0.1–100 Hz. We used 0–996 ms after image onset (63 channels × "
+            "250 samples).")
+
+
+def slide8_cut(page: fitz.Page):
+    pg = Page(page)
+    pg.drop("With the same trained model, score correction raised Top-1 from 8.96% to 9.51% and helped nine users.")
+    pg.drop("When we shuffled the candidate labels, validation Top-1 fell to 0.55–0.57%, close to chance (0.50%).")
+    pg.replace("Each query uses one trial. Both settings use 4,000 unlabeled trials per user. The second adds 300 "
+               "labeled trials.",
+               "One trial per query     •     4,000 unlabeled trials per user     •     Shuffled labels: 0.55–0.57% "
+               "(chance 0.50%)")
+
+
+def slide9_cut(page: fitz.Page):
+    pg = Page(page)
+    pg.erase_text(fitz.Rect(495, 262, 910, 306), graphics=True)      # bits-per-minute row
+    page.draw_line((498, 261), (904, 261), color=(0.651, 0.49, 0.584), width=0.8)
+    pg.erase_text(fitz.Rect(495, 372, 910, 440))
+    pg.para(498.0, 392.0, 400, "After about four trials, most of the remaining error comes from the decoder, not "
+                               "from noise.", 16.7, BODY, lead=1.18)
+    pg.replace("The table uses 1,000 unlabeled and 300 labeled trials. Bit rates assume five images per second with "
+               "no breaks or processing delay.", "The table uses 1,000 unlabeled and 300 labeled trials.")
+
+
+def slide10_cut(page: fitz.Page):
+    pg = Page(page)
+    pg.erase_text(fitz.Rect(565, 276, 920, 481), graphics=True)       # table repeated the chart
+    pg.para(572.0, 316.0, 332, "With 80 trials, the headset reached 10.15%, about what the lab gets from one "
+                               "trial.", 18.0, MAGENTA, bold=True, lead=1.2)
+
+
+def slide11_cut(page: fitz.Page):
+    pg = Page(page)
+    pg.erase_text(fitz.Rect(50, 402, 470, 470))
+    pg.para(56.1, 422.0, 400, "With 300 labels, 50 or 4,000 unlabeled trials gave the same validation score.",
+            16.0, BODY)
+    pg.erase_text(fitz.Rect(50, 490, 910, 530))
+    pg.text(56.2, 504.5, "Validation Top-1, 300 labels, four held-out users     •     9.7 lab hours per person"
+                         "     •     Both curves fit 2–9 people equally well", 12.0, NOTE)
+
+
 # ---------------------------------------------------------------- slide 12: proposed next step
 def slide12(page: fitz.Page):
     """Built on a clean copy of a white content page (logo and footer rule kept)."""
@@ -549,7 +590,7 @@ def slide12(page: fitz.Page):
         pg.text(r.x0 + 10, r.y0 + 18, title, 13.5, tcol, bold=True)
         pg.text(r.x0 + 10, r.y0 + 35, sub, 12.0, scol)
 
-    y0, hh = 150, 46
+    y0, hh = 180, 48
     b1 = fitz.Rect(56, y0, 236, y0 + hh)
     b2 = fitz.Rect(262, y0, 432, y0 + hh)
     b3 = fitz.Rect(458, y0, 678, y0 + hh)
@@ -564,62 +605,48 @@ def slide12(page: fitz.Page):
     # two variants of the same paradigm
     def variant(r, title, rows, col):
         page.draw_rect(r, color=rgb(LINE), fill=None, width=0.9, radius=0.05)
-        pg.text(r.x0 + 12, r.y0 + 21, title, 14.5, col, bold=True)
-        y = r.y0 + 42
+        pg.text(r.x0 + 14, r.y0 + 25, title, 15.5, col, bold=True)
+        y = r.y0 + 52
         for lead, text in rows:
-            pg.text(r.x0 + 12, y, lead, 12.4, "#262626", bold=True)
-            pg.text(r.x0 + 12 + 86, y, text, 12.4, BODY)
-            y += 17.5
+            pg.text(r.x0 + 14, y, lead, 13.2, "#262626", bold=True)
+            pg.text(r.x0 + 14 + 92, y, text, 13.2, BODY)
+            y += 22
 
-    vA = fitz.Rect(56, 212, 472, 322)
-    vB = fitz.Rect(488, 212, 904, 322)
+    vA = fitz.Rect(56, 264, 472, 382)
+    vB = fitz.Rect(488, 264, 904, 382)
     variant(vA, "A   Refine the adapter’s weights", [
-        ("Predicts", "a structured adapter (electrode × time factors)"),
-        ("Symmetries", "handled by hand: canonical form, invariant optimizer"),
-        ("Strength", "can reach any adapter of that form"),
+        ("Predicts", "a structured adapter (electrode × time)"),
+        ("Symmetries", "handled by hand"),
         ("Risk", "thousands of values moved by noisy data"),
     ], PLUM)
     variant(vB, "B   Refine a short code", [
-        ("Predicts", "a code of 16–64 numbers that a generator decodes"),
-        ("Symmetries", "absorbed by the generator, learned across people"),
-        ("Strength", "steps stay among adapters seen across people"),
-        ("Risk", "the generator needs many people to learn from"),
+        ("Predicts", "16–64 numbers that a generator decodes"),
+        ("Symmetries", "absorbed by the generator"),
+        ("Risk", "the generator needs many people"),
     ], MAGENTA)
-    pg.text(56.0, 343.0, "With few people, A is the safer start. With thousands of users, B should adapt with "
-                         "fewer, more stable steps.", 14.5, MAGENTA, bold=True)
-
-    # evidence from our results
-    page.draw_line((56, 356), (904, 356), color=rgb("#e2dde0"), width=0.6)
-    pg.text(56.0, 380.0, "Evidence from our results", 12.5, NOTE, bold=True)
-    items = [
-        ("93.5%", "of the variation in the average EEG embedding is between people, 0.05% between days."),
-        ("11 vs 3,969", "Predicting 11 settings worked with nine people. A full 63×63 adapter lost 2.2–2.8 "
-                        "points."),
-        ("+0.41, +11.75", "Label-free corrections at test time already helped new and known users."),
-        ("+2 per doubling", "Top-1 rose about 2 points per doubling of training people, from 2 to 9."),
-    ]
-    colw = 200
-    for k, (big, text) in enumerate(items):
-        x = 56.0 + k * (colw + 16)
-        pg.text(x, 404.0, big, 16.0, PLUM, bold=True)
-        pg.para(x, 422.0, colw, text, 11.8, BODY, lead=1.22)
-    pg.para(56.2, 503.0, 848, "We would first develop it where personalization data are plentiful, such as image "
-                              "generation, language models or recommender systems. Then we would test it on EEG, "
-                              "starting with a fully supervised structured adapter on our ten people.", 12.0, NOTE)
+    pg.text(56.0, 430.0, "With few people, A is the safer start. With thousands of users, B should adapt with "
+                         "fewer, more stable steps.", 15.0, MAGENTA, bold=True)
+    pg.text(56.2, 504.5, "We would develop it first where users are plentiful (recommenders, language models, "
+                         "image generation), then test it on EEG.", 12.0, NOTE)
 
 
 def main():
     doc = fitz.open(SRC)
     headlines(doc)
+    slide2(doc[1])
     slide3(doc[2])
     slide4(doc[3])
     slide5(doc[4])
     slide7(doc[6])
     Page(doc[5]).move(fitz.Rect(575, 362, 912, 452), -18)   # slide 6: even gaps in the right column
     slide8(doc[7])
+    slide8_cut(doc[7])
     slide9(doc[8])
+    slide9_cut(doc[8])
     slide10(doc[9])
+    slide10_cut(doc[9])
     slide11(doc[10])
+    slide11_cut(doc[10])
     doc.delete_page(11)                                         # the dark outlook slide
     doc.insert_pdf(fitz.open(SRC), from_page=10, to_page=10)    # clean white page as the template
     slide12(doc[11])
