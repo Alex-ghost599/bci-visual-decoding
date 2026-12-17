@@ -110,6 +110,8 @@ class Page:
                 self.erase_text(fitz.Rect(r.x0 + 0.5, r.y0 + 1, r.x1 - 0.5, r.y1 - 1))
                 if align == "right":
                     ox = r.x1
+                if align == "center" and x is None:
+                    x = (r.x0 + r.x1) / 2
                 self.text(x if x is not None else ox, oy, new, s["size"], col, bold, align)
                 return
         raise KeyError(old)
@@ -140,9 +142,9 @@ HEADLINES = {  # 0-based page index
     7: ("With 300 labels, Top-1 rose from 3.66% to 9.51%",
         "With 300 labeled trials, Top-1 rose from 3.66% to 9.51%"),
     8: ("More viewings improved accuracy but took longer",
-        "More viewings raised accuracy but made decisions slower"),
+        "Averaging trials raised accuracy but slowed decisions"),
     9: ("Single-trial accuracy was 1.49% on a consumer headset",
-        "On a consumer headset, single-trial accuracy fell to 1.49%"),
+        "On a consumer headset, accuracy fell far below the lab"),
 }
 
 
@@ -158,7 +160,7 @@ def slide3(page: fitz.Page):
     pg.move(fitz.Rect(520, 120, 912, 222), 22)
     pg.text(529.0, 318.0, "8.32% → 25.15%", 31.0, PLUM, bold=True)
     pg.para(529.0, 349.0, 372, "ATM-S Top-1 for known users rose about threefold when we averaged 80 "
-                               "viewings of each image instead of using one.", 16.4, BODY)
+                               "trials of each image instead of using one.", 16.4, BODY)
     pg.replace("The timing curve uses within-user template matching. The electrode experiment measures "
                "new-user validation accuracy.",
                "The timing curve uses within-user template matching. Both Top-1 values are ATM-S test results "
@@ -248,7 +250,7 @@ VAL300 = np.array([6.5625, 8.65, 9.9, 10.775])  # validation Top-1, 300 labels, 
 HOURS_PER_PERSON = 9.7
 
 
-def forecast_chart(w_pt: float, h_pt: float) -> bytes:
+def mpl_style():
     font_manager.fontManager.addfont(str(REG))
     font_manager.fontManager.addfont(str(BOLD))
     name = font_manager.FontProperties(fname=str(REG)).get_name()
@@ -257,6 +259,17 @@ def forecast_chart(w_pt: float, h_pt: float) -> bytes:
                          "xtick.color": NOTE, "ytick.color": NOTE, "axes.labelcolor": BODY,
                          "axes.grid": True, "axes.grid.axis": "y", "grid.color": GRID, "grid.linewidth": 0.8,
                          "xtick.major.size": 0, "ytick.major.size": 0, "pdf.fonttype": 42})
+
+
+def to_pdf(fig) -> fitz.Document:
+    buf = io.BytesIO()
+    fig.savefig(buf, format="pdf")
+    plt.close(fig)
+    return fitz.open("pdf", buf.getvalue())
+
+
+def forecast_chart(w_pt: float, h_pt: float) -> bytes:
+    mpl_style()
     b, a = np.polyfit(np.log2(U), VAL300, 1)
     nb, A = np.polyfit(1.0 / U, VAL300, 1)
     f_log = lambda u: a + b * np.log2(u)
@@ -311,6 +324,209 @@ def slide11(page: fitz.Page):
                                     "that continues beyond nine is untested.", 16.0, BODY)
     pg.text(56.2, 504.5, "Validation Top-1 with 300 labels on four held-out users. Lab time is 9.7 hours per "
                          "person and excludes cap setup. Both curves fit 2–9 people equally well.", 12.0, NOTE)
+
+
+# ---------------------------------------------------------------- slide 4: known users, step by step
+STEPS = [("ATM-S\nbaseline", 25.15), ("Training\nrecipe", 38.60), ("One model\nfor all", 42.50),
+         ("Middle CLIP\nlayer", 48.95), ("Score\ncorrection", 60.70)]   # test Top-1, 80 trials, 10 people
+
+
+def staircase_chart(w_pt, h_pt):
+    mpl_style()
+    fig, ax = plt.subplots(figsize=(w_pt / 72, h_pt / 72))
+    x = np.arange(len(STEPS))
+    vals = [v for _, v in STEPS]
+    for i, v in enumerate(vals):
+        if i == 0:
+            ax.bar(i, v, width=0.62, color="#b8a9b1", zorder=2)
+        else:
+            gain = v - vals[i - 1]
+            ax.bar(i, vals[i - 1], width=0.62, color="#efe3ea", zorder=2)
+            c = PLUM if i < 3 else PINK
+            ax.bar(i, gain, bottom=vals[i - 1], width=0.62, color=c, zorder=2)
+            ax.text(i, v + 6.2, f"+{gain:.2f}", ha="center", fontsize=12, color=c, fontweight="bold")
+        ax.text(i, v + 1.6, f"{v:.2f}", ha="center", fontsize=12.5, color=INK, fontweight="bold")
+    ax.set_xticks(x, [n for n, _ in STEPS], fontsize=11.5)
+    ax.set_ylim(0, 72)
+    ax.set_yticks([0, 20, 40, 60])
+    ax.set_xlim(-0.55, len(STEPS) - 0.45)
+    fig.subplots_adjust(left=0.08, right=0.995, top=0.99, bottom=0.17)
+    return to_pdf(fig)
+
+
+def slide4(page: fitz.Page):
+    pg = Page(page)
+    pg.erase_text(fitz.Rect(40, 118, 920, 481), graphics=True)
+    pg.text(56.0, 150.0, "TEST TOP-1 (%) AFTER EACH CHANGE", 13.2, PLUM, bold=True)
+    page.show_pdf_page(fitz.Rect(50, 160, 520, 476), staircase_chart(470, 316), 0)
+    blocks = [
+        ("Better training recipe", "+13.45", PLUM,
+         "We averaged 1–4 trials per training example, used each image once per batch, warmed up the "
+         "learning rate and added a regression loss."),
+        ("One model for all ten people", "+3.90", PLUM,
+         "We trained jointly on all ten people, then fine-tuned a copy for each person with a small input "
+         "adapter."),
+        ("Target and score correction", "+18.20", PINK,
+         "A middle CLIP layer as the target added 6.45 points (slide 5). Correcting for images retrieved "
+         "too often added 11.75 (slide 6)."),
+    ]
+    y = 160.0
+    for title, gain, col, body in blocks:
+        page.draw_line((552, y - 18), (904, y - 18), color=rgb(col), width=1.2)
+        pg.text(552.0, y + 2, title, 16.0, col, bold=True)
+        pg.text(904.0, y + 2, gain, 16.0, col, bold=True, align="right")
+        y = pg.para(552.0, y + 24, 352, body, 13.6, BODY, lead=1.22) + 30
+    pg.replace("Test accuracy (%)     •     10 users     •     80 trials per image     •     We correct each query "
+               "independently using a training reference set.",
+               "Test Top-1 (%)     •     10 users     •     80 trials per image     •     Raw scores for the first "
+               "four bars, then with score correction")
+
+
+# ---------------------------------------------------------------- slide 5: which image features
+TARGETS = [("DINOv2 class token", 31.15), ("CLIP, sharp and blurred inputs", 39.80),
+           ("CLIP, final embedding", 42.50), ("CLIP, block −4", 48.95)]   # raw test Top-1, 80 trials
+
+
+def targets_chart(w_pt, h_pt):
+    mpl_style()
+    plt.rcParams.update({"axes.grid": False})
+    fig, ax = plt.subplots(figsize=(w_pt / 72, h_pt / 72))
+    y = np.arange(len(TARGETS))[::-1]
+    for yy, (n, v) in zip(y, TARGETS):
+        c = PINK if "block" in n else ("#b8a9b1" if "DINO" in n else PLUM)
+        ax.barh(yy, v, height=0.62, color=c)
+        ax.text(v + 0.8, yy, f"{v:.2f}", va="center", fontsize=12, color=INK, fontweight="bold")
+    ax.set_yticks(y, [n for n, _ in TARGETS], fontsize=11.5)
+    ax.set_xlim(0, 58)
+    ax.set_xticks([])
+    ax.spines["bottom"].set_visible(False)
+    fig.subplots_adjust(left=0.40, right=0.995, top=0.99, bottom=0.01)
+    return to_pdf(fig)
+
+
+def slide5(page: fitz.Page):
+    pg = Page(page)
+    page.add_redact_annot(fitz.Rect(50, 140, 170, 260), fill=False)      # the deck's own elephant photo
+    page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_REMOVE, graphics=fitz.PDF_REDACT_LINE_ART_NONE,
+                          text=fitz.PDF_REDACT_TEXT_NONE)
+    pg.erase_text(fitz.Rect(40, 118, 920, 481), graphics=True)
+    stim = HERE.parent / "figures" / "stim" / "elephant.jpg"
+    # CLIP diagram
+    pg.text(56.0, 150.0, "WHERE THE TARGET COMES FROM", 13.2, PLUM, bold=True)
+    page.insert_image(fitz.Rect(56, 164, 134, 242), filename=str(stim))
+    arrow(page, (138, 203), (160, 203), "#9a8f95", 1.2, 6)
+    n, x0, w, gap = 9, 166, 18, 5
+    xe = x0 + n * (w + gap) - gap
+    pg.text((x0 + xe) / 2, 168.0, "CLIP’s image encoder: 32 blocks", 11.5, NOTE, align="center")
+    for k in range(n):
+        x = x0 + k * (w + gap)
+        hi = k == n - 4
+        page.draw_rect(fitz.Rect(x, 174, x + w, 234), color=None,
+                       fill=rgb(PINK if hi else "#e9d6e1"), radius=0.25)
+    arrow(page, (xe + 4, 203), (xe + 26, 203), "#9a8f95", 1.2, 6)
+    pg.text(xe + 30, 199.0, "Final embedding", 12.5, PLUM, bold=True)
+    pg.text(xe + 30, 215.0, "“an elephant”", 12.0, BODY)
+    xh = x0 + (n - 4) * (w + gap) + w / 2
+    arrow(page, (xh, 236), (xh, 262), PINK, 1.4, 6)
+    pg.text(max(xh, 260.0), 280.0, "Block −4: mid-level features such as shapes, parts and textures", 12.5, PINK,
+            bold=True, align="center")
+    # target comparison
+    pg.text(56.0, 322.0, "TEST TOP-1 (%) BY TARGET", 13.2, PLUM, bold=True)
+    page.show_pdf_page(fitz.Rect(56, 332, 520, 470), targets_chart(464, 138), 0)
+    # right column
+    blocks = [
+        ("Why a middle layer?", "+6.45", PINK,
+         "Image information in the EEG peaks about 110 ms after onset (slide 3), likely while vision is "
+         "still mid-level. The final embedding is more semantic."),
+        ("One vector per image", "", PLUM,
+         "We averaged the 1,280-dimensional patch vectors of block −4 and normalized the result."),
+        ("A caveat", "", PLUM,
+         "That run also dropped the text loss, so the 6.45 points combine both changes."),
+    ]
+    y = 160.0
+    for title, gain, col, body in blocks:
+        page.draw_line((552, y - 18), (904, y - 18), color=rgb(col), width=1.2)
+        pg.text(552.0, y + 2, title, 16.0, col, bold=True)
+        if gain:
+            pg.text(904.0, y + 2, gain, 16.0, col, bold=True, align="right")
+        y = pg.para(552.0, y + 24, 352, body, 13.6, BODY, lead=1.22) + 30
+
+
+# ---------------------------------------------------------------- slide 9: "trials" instead of "viewings"
+def slide9(page: fitz.Page):
+    pg = Page(page)
+    pg.replace("NEW USERS     /     REPEATED VIEWINGS", "NEW USERS     /     REPEATED TRIALS", align="right")
+    pg.replace("Viewings per image and presentation time", "Trials per image and presentation time",
+               align="center")
+    pg.replace("Viewings", "Trials per image")
+    pg.replace("Why gains slow after 3–4 viewings", "Why gains slow after 3–4 trials")
+    pg.replace("viewings, the fitted model attributes more of the", "trials, the fitted model attributes more of the")
+
+
+# ---------------------------------------------------------------- slide 10: headset with 1 and 80 trials
+CONDITIONS = [("Known user, lab\n80 trials", 60.70, PLUM), ("New user, lab\n80 trials", 50.67, PLUM),
+              ("New user, headset\n80 trials", 10.15, PINK), ("New user, lab\n1 trial", 9.51, PLUM),
+              ("New user, headset\n1 trial", 1.49, PINK), ("Chance", 0.50, "#9a8f95")]
+# headset: Alljoined-1.6M, 20 users, clip + 56 ms shift, 300 labels (docs/experiments/final_results.md, section 7)
+
+
+def headset_chart(w_pt, h_pt):
+    mpl_style()
+    plt.rcParams.update({"axes.grid": False})
+    fig, ax = plt.subplots(figsize=(w_pt / 72, h_pt / 72))
+    y = np.arange(len(CONDITIONS))[::-1]
+    for yy, (n, v, c) in zip(y, CONDITIONS):
+        ax.barh(yy, max(v, 0.25), height=0.62, color=c)
+        ax.text(v + 0.9, yy, f"{v:.2f}%", va="center", fontsize=12.5, color=INK, fontweight="bold")
+    ax.set_yticks(y, [n for n, _, _ in CONDITIONS], fontsize=11.5)
+    ax.set_xlim(0, 72)
+    ax.set_xticks([])
+    ax.spines["bottom"].set_visible(False)
+    fig.subplots_adjust(left=0.30, right=0.995, top=0.99, bottom=0.01)
+    return to_pdf(fig)
+
+
+def slide10(page: fitz.Page):
+    pg = Page(page)
+    pg.erase_text(fitz.Rect(40, 128, 560, 481), graphics=True)
+    pg.text(56.0, 150.0, "TEST TOP-1 BY RECORDING CONDITION", 13.2, PLUM, bold=True)
+    page.show_pdf_page(fitz.Rect(56, 162, 546, 474), headset_chart(490, 312), 0)
+    pg.erase_text(fitz.Rect(565, 276, 920, 481), graphics=True)
+    pg.text(572.0, 306.0, "Lab and headset, 300 labels", 19.2, "#101010", bold=True)
+    x0, x1, cols = 572, 904, [(818, "1 trial"), (904, "80 trials")]
+    ty = 322
+    page.draw_rect(fitz.Rect(x0, ty, x1, ty + 32), color=None, fill=rgb(BAND))
+    page.draw_line((x0, ty), (x1, ty), color=rgb(PLUM), width=1.05)
+    pg.text(x0 + 8, ty + 21, "Recording", 13.7, "#262626", bold=True)
+    for cx, lab in cols:
+        pg.text(cx - 8, ty + 21, lab, 13.7, "#262626", bold=True, align="right")
+    rows = [("Laboratory EEG", "9.51%", "50.67%", False), ("Consumer headset", "1.49%", "10.15%", True)]
+    y = ty + 32
+    for name, a, b, hi in rows:
+        if hi:
+            page.draw_rect(fitz.Rect(x0, y, x1, y + 40), color=None, fill=rgb(ROWPINK))
+        col = DARKPLUM if hi else "#262626"
+        pg.text(x0 + 8, y + 26, name, 15.8, col, bold=hi)
+        pg.text(cols[0][0] - 8, y + 26, a, 15.8, col if hi else BODY, bold=hi, align="right")
+        pg.text(cols[1][0] - 8, y + 26, b, 15.8, col if hi else BODY, bold=hi, align="right")
+        y += 40
+        page.draw_line((x0, y), (x1, y), color=rgb("#dfdbdd" if not hi else "#a67d95"), width=0.8)
+
+
+# ---------------------------------------------------------------- Q&A deck: "trials" instead of "viewings"
+QA_SRC = HERE / "source" / "02_EEG_Visual_Decoding_QA.pdf"
+QA_OUT = HERE / "EEG_Visual_Decoding_QA_v2.pdf"
+
+
+def qa_deck():
+    doc = fitz.open(QA_SRC)
+    Page(doc[3]).replace("Repeated viewings of the same image", "Repeated trials of the same image")
+    Page(doc[8]).replace("labeled trials and viewings.", "labeled trials and trials per query.")
+    Page(doc[10]).replace("1, 2 or 4 viewings per example.", "1, 2 or 4 trials per example.")
+    Page(doc[17]).replace("noise term a/k falls as the number of viewings k",
+                          "noise term a/k falls as the number of trials k")
+    doc.save(QA_OUT, garbage=3, deflate=True)
+    print("wrote", QA_OUT)
 
 
 # ---------------------------------------------------------------- slide 12: proposed next step
@@ -396,9 +612,13 @@ def main():
     doc = fitz.open(SRC)
     headlines(doc)
     slide3(doc[2])
+    slide4(doc[3])
+    slide5(doc[4])
     slide7(doc[6])
     Page(doc[5]).move(fitz.Rect(575, 362, 912, 452), -18)   # slide 6: even gaps in the right column
     slide8(doc[7])
+    slide9(doc[8])
+    slide10(doc[9])
     slide11(doc[10])
     doc.delete_page(11)                                         # the dark outlook slide
     doc.insert_pdf(fitz.open(SRC), from_page=10, to_page=10)    # clean white page as the template
@@ -406,6 +626,7 @@ def main():
     doc.set_metadata({**doc.metadata, "title": "EEG visual decoding in known and new users — Presentation (v2)"})
     doc.save(OUT, garbage=3, deflate=True)
     print("wrote", OUT)
+    qa_deck()
 
 
 if __name__ == "__main__":
