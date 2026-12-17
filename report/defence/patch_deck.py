@@ -325,60 +325,68 @@ def slide12(page: fitz.Page):
     pg.text(56.0, 134.0, "So far, a per-person correction raised new users’ single-trial Top-1 from 3.66% to "
                          "9.51% with 300 labels.", 15.0, BODY)
 
-    # pipeline diagram
-    LINE, BOXC = "#e7c9da", ROWPINK
+    # one paradigm: shared pipeline
+    LINE, BOXC, grey = "#e7c9da", ROWPINK, "#9a8f95"
 
-    def box(r, title, lines, fill=BOXC, tcol=PLUM, bcol=BODY, edge=LINE):
-        page.draw_rect(r, color=rgb(edge), fill=rgb(fill), width=0.8, radius=0.08)
-        pg.text(r.x0 + 10, r.y0 + 19, title, 14.0, tcol, bold=True)
-        y = r.y0 + 37
-        for ln in lines:
-            pg.text(r.x0 + 10, y, ln, 12.2, bcol)
-            y += 15.5
+    def box(r, title, sub, fill=BOXC, tcol=PLUM, scol=BODY, edge=LINE):
+        page.draw_rect(r, color=rgb(edge), fill=rgb(fill), width=0.8, radius=0.12)
+        pg.text(r.x0 + 10, r.y0 + 18, title, 13.5, tcol, bold=True)
+        pg.text(r.x0 + 10, r.y0 + 35, sub, 12.0, scol)
 
-    top, h = 156, 118
-    i1 = fitz.Rect(56, top, 222, top + 54)
-    i2 = fitz.Rect(56, top + 64, 222, top + h)
-    box(i1, "New person’s EEG", ["unlabeled, under a minute"])
-    box(i2, "Images to rank", ["unlabeled gallery"])
-    hn = fitz.Rect(254, top + 14, 404, top + h - 14)
-    page.draw_rect(hn, color=rgb(PLUM), fill=rgb(PLUM), width=0.8, radius=0.1)
-    pg.text((hn.x0 + hn.x1) / 2, hn.y0 + 34, "Hypernetwork", 15.5, "#ffffff", bold=True, align="center")
-    pg.text((hn.x0 + hn.x1) / 2, hn.y0 + 54, "trained across", 12.2, "#fdd6e8", align="center")
-    pg.text((hn.x0 + hn.x1) / 2, hn.y0 + 69, "many people", 12.2, "#fdd6e8", align="center")
-    ad = fitz.Rect(436, top, 690, top + h)
-    box(ad, "Structured adapters", ["EEG side: factorised over electrodes", "and time (Kronecker)",
-                                    "Similarity side: per-feature scaling", "(Hadamard) plus a low-rank term",
-                                    "Rotation symmetry of the score built in"])
-    tt = fitz.Rect(722, top, 904, top + h)
-    box(tt, "A few test-time steps", ["without labels:", "recentering and", "balancing how often",
-                                      "each image is retrieved"])
-    grey = "#9a8f95"
-    for r in (i1, i2):
-        arrow(page, (r.x1 + 2, (r.y0 + r.y1) / 2), (hn.x0 - 3, (hn.y0 + hn.y1) / 2), grey, 1.2, 6)
-    arrow(page, (hn.x1 + 2, (hn.y0 + hn.y1) / 2), (ad.x0 - 3, (ad.y0 + ad.y1) / 2), grey, 1.2, 6)
-    arrow(page, (ad.x1 + 2, (ad.y0 + ad.y1) / 2), (tt.x0 - 3, (tt.y0 + tt.y1) / 2), grey, 1.2, 6)
-    pg.text(56.0, top + h + 22, "The hypernetwork is trained through these steps, so it learns a starting point "
-                                "that refines well.", 12.2, NOTE)
+    y0, hh = 150, 46
+    b1 = fitz.Rect(56, y0, 236, y0 + hh)
+    b2 = fitz.Rect(262, y0, 432, y0 + hh)
+    b3 = fitz.Rect(458, y0, 678, y0 + hh)
+    b4 = fitz.Rect(704, y0, 904, y0 + hh)
+    box(b1, "Person’s EEG, images", "unlabeled, under a minute")
+    box(b2, "Hypernetwork", "trained across people", fill=PLUM, tcol="#ffffff", scol="#fdd6e8", edge=PLUM)
+    box(b3, "Person’s adapter", "as weights (A) or a code (B)")
+    box(b4, "A few test-time steps", "on the calibration trials")
+    for a, b in ((b1, b2), (b2, b3), (b3, b4)):
+        arrow(page, (a.x1 + 2, (a.y0 + a.y1) / 2), (b.x0 - 3, (b.y0 + b.y1) / 2), grey, 1.2, 6)
+
+    # two variants of the same paradigm
+    def variant(r, title, rows, col):
+        page.draw_rect(r, color=rgb(LINE), fill=None, width=0.9, radius=0.05)
+        pg.text(r.x0 + 12, r.y0 + 21, title, 14.5, col, bold=True)
+        y = r.y0 + 42
+        for lead, text in rows:
+            pg.text(r.x0 + 12, y, lead, 12.4, "#262626", bold=True)
+            pg.text(r.x0 + 12 + 86, y, text, 12.4, BODY)
+            y += 17.5
+
+    vA = fitz.Rect(56, 212, 472, 322)
+    vB = fitz.Rect(488, 212, 904, 322)
+    variant(vA, "A   Refine the adapter’s weights", [
+        ("Predicts", "a structured adapter (electrode × time factors)"),
+        ("Symmetries", "handled by hand: canonical form, invariant optimizer"),
+        ("Strength", "can reach any adapter of that form"),
+        ("Risk", "thousands of values moved by noisy data"),
+    ], PLUM)
+    variant(vB, "B   Refine a short code", [
+        ("Predicts", "a code of 16–64 numbers that a generator decodes"),
+        ("Symmetries", "absorbed by the generator, learned across people"),
+        ("Strength", "steps stay among adapters seen across people"),
+        ("Risk", "the generator needs many people to learn from"),
+    ], MAGENTA)
+    pg.text(56.0, 343.0, "With few people, A is the safer start. With thousands of users, B should adapt with "
+                         "fewer, more stable steps.", 14.5, MAGENTA, bold=True)
 
     # evidence from our results
-    page.draw_line((56, 312), (904, 312), color=rgb("#e2dde0"), width=0.6)
-    pg.text(56.0, 332.0, "Why we expect it to work", 17.0, "#101010", bold=True)
+    page.draw_line((56, 356), (904, 356), color=rgb("#e2dde0"), width=0.6)
+    pg.text(56.0, 380.0, "Evidence from our results", 12.5, NOTE, bold=True)
     items = [
-        ("93.5%", "of the variation in a person’s average EEG embedding lies between people, and only 0.05% "
-                  "between days."),
-        ("11 vs 3,969 outputs", "Predicting 11 settings from nine people worked. Predicting a full 63×63 adapter "
-                                "lost 2.2–2.8 points."),
-        ("+0.41 and +11.75", "Label-free corrections at test time already helped: recentering on 50 trials "
-                             "(new users) and balancing retrieved images (known users)."),
-        ("+2 per doubling", "Top-1 rose about 2 points each time we doubled the training people, from 2 to "
-                            "9 people."),
+        ("93.5%", "of the variation in the average EEG embedding is between people, 0.05% between days."),
+        ("11 vs 3,969", "Predicting 11 settings worked with nine people. A full 63×63 adapter lost 2.2–2.8 "
+                        "points."),
+        ("+0.41, +11.75", "Label-free corrections at test time already helped new and known users."),
+        ("+2 per doubling", "Top-1 rose about 2 points per doubling of training people, from 2 to 9."),
     ]
+    colw = 200
     for k, (big, text) in enumerate(items):
-        x = 56.0 if k % 2 == 0 else 496.0
-        y = 361.0 if k < 2 else 424.0
-        pg.text(x, y, big, 17.0, PLUM, bold=True)
-        pg.para(x, y + 18, 408, text, 13.0, BODY, lead=1.2)
+        x = 56.0 + k * (colw + 16)
+        pg.text(x, 404.0, big, 16.0, PLUM, bold=True)
+        pg.para(x, 422.0, colw, text, 11.8, BODY, lead=1.22)
     pg.para(56.2, 503.0, 848, "We would first develop it where personalization data are plentiful, such as image "
                               "generation, language models or recommender systems. Then we would test it on EEG, "
                               "starting with a fully supervised structured adapter on our ten people.", 12.0, NOTE)

@@ -30,30 +30,29 @@ viewings is what raises accuracy, from 9.5% with one viewing to about 50% with 8
 **What to say (about 1 minute)**
 
 - So far the hypernetwork only sets how strongly to correct: 11 numbers. The next step is to let it
-  predict the correction itself, in a form small enough to learn from few people.
-- Structured adapters keep the number of predicted values small:
-  - On the EEG side, the input adapter is factorised into an electrode part and a time part (a
-    Kronecker product), instead of one big matrix.
-  - On the similarity side, each feature gets its own scale (a Hadamard, element-wise product), plus a
-    low-rank term.
-  - Rotating the EEG and image embeddings together leaves every similarity unchanged, so the adapter
-    gets no parameters for those rotations. That removes directions the data cannot pin down.
-- After the prediction, a few test-time steps refine the adapter without labels: recentering, and
-  balancing how often each image is retrieved. The hypernetwork is trained through these steps, so it
-  learns a starting point that refines well, not a final answer.
-- The evidence on the slide:
-  - The person is the main source of variation, not the day, so one adaptation per person should last.
-  - Small outputs were learnable from nine people, and the full 63×63 adapter was not. Structured
-    adapters sit in between.
-  - Label-free corrections at test time already helped.
-  - Accuracy kept rising with more training people.
+  predict the correction itself. The paradigm is the same in both variants: a hypernetwork trained
+  across people reads a new person's unlabeled data, predicts their adapter, and a few test-time steps
+  on the calibration trials refine it. The hypernetwork is trained through those steps.
+- Variant A refines the adapter's weights.
+  - The adapter is structured: an electrode part and a time part (a Kronecker product), and a
+    per-feature scale on the similarity side (a Hadamard product).
+  - Weight space has symmetries: many weight settings give the same similarities, for example rotating
+    the EEG and image embeddings together, or rescaling one low-rank factor against the other. We
+    handle these by hand: a canonical form for the adapter and an optimizer that ignores them.
+  - It can reach any adapter of that form, but noisy data move thousands of values.
+- Variant B refines a short code of 16 to 64 numbers that a generator decodes into the adapter.
+  - The generator is learned across people, so it absorbs those symmetries; we do not design for them.
+  - Steps stay among adapters seen across people, which protects against noise. A Lipschitz generator
+    (bounded sensitivity to the code, e.g. spectral normalization) keeps those steps stable.
+  - The generator itself needs many people to learn from.
+- So: with few people, A is the safer start. With thousands of users, B should adapt with fewer and
+  more stable steps. That is also why we would first develop it in fields with many users.
 
 **If asked why this should beat what we have:** our hypernetwork's person-specific part added only
-0.17 points with nine people. A structured adapter gives it more to say about each person, while
-still predicting few enough values to learn from a modest cohort. The first test is cheap: fit such an
-adapter with full labels on our ten people. If even that gains nothing, the idea has no room here.
+0.17 points with nine people. A predicted adapter gives it more to say about each person. The first
+EEG test is cheap: fit a structured adapter with full labels on our ten people. If even that gains
+nothing, the idea has no room here.
 
 **If asked where to start:** personalization is the same problem in better-studied fields with far more
 users: per-user adapters for image generation, personalized language models, and cold-start users in
-recommender systems. We would show the method works there first, where thousands of users are cheap,
-then bring it to EEG.
+recommender systems. We would show the method works there first, then bring it to EEG.
