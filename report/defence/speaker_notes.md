@@ -78,7 +78,8 @@ problems are timing (when each fixation starts) and eye-movement artifacts in th
 - **Slide 6:** the hypernetwork is trained across people, so a new person needs no manual tuning. Data
   counts alone explain 76% of its gain over one shared setting; the person's EEG statistics add 0.17
   points. Each training person is embedded by an encoder that never saw them.
-- **Slide 7:** with the same trained model, score correction alone raised Top-1 from 8.96% to 9.51% and
+- **Slide 7:** with the same trained model, the per-person ridge correction alone raised Top-1 from 8.96%
+  to 9.51% and
   helped nine of ten users. Both settings use 4,000 unlabeled trials; the second adds 300 labeled trials.
 - **Slide 8:** at five images per second with no breaks, the bit rate is 84 bits per minute with one
   trial, 75 with five and 11 with 80. This assumes no pauses or processing delay, so treat it as an upper
@@ -91,5 +92,22 @@ problems are timing (when each fixation starts) and eye-movement artifacts in th
 - **Slide 10:** the evidence for the proposal:
   - 93.5% of the variation in a person's average EEG embedding is between people, 0.05% between days;
   - predicting 11 settings worked with nine people, while a full 63×63 adapter lost 2.2–2.8 points;
-  - label-free corrections already helped (recentering +0.41, score correction +11.75);
+  - label-free corrections already helped (recentering +0.41 for new users, the hub correction +11.75 for
+    known users);
   - Top-1 rose about 2 points per doubling of training people.
+- **Slide 4:** the block −4 run also dropped the text loss, so the 6.45 points combine both changes.
+
+## Two corrections with different names
+
+- **Hub correction (known users, slides 3 and 5, +11.75):** some images sit close to almost every EEG
+  embedding and win too often. Before testing, each gallery image gets a hub score: its mean similarity to
+  its 50 nearest training EEG embeddings. At test time that score is subtracted from the image's
+  similarity to the query. It uses no test labels and ranks each query on its own. Scoring all 200 test
+  queries together (offline only) reaches 75.30% (Q&A 2).
+- **Per-person ridge correction (new users, slides 6 and 7, 8.96% → 9.51%):** a closed-form ridge map
+  corrects the person's EEG embedding toward each of the five targets, and its weighted scores are added to
+  the input adapter's score. It corrects the embedding per person, not per image.
+- **If asked whether new users get the hub correction:** not in the final model. Earlier new-user models
+  used it, estimated from the person's unlabelled trials, and it added about 0.3 points. Recentering the
+  person's embeddings replaced it (+0.41 with 50 unlabelled trials). Whether it still adds on top of
+  recentering is untested.

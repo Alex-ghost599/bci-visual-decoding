@@ -146,7 +146,9 @@ HEADLINES = {  # 0-based page index
     2: ("Template matching peaks 100–120 ms after image onset",
         "One EEG trial carries little information about the image"),
     3: ("Training and score correction both improved retrieval",
-        "Training and score correction raised Top-1 to 60.70%"),
+        "Training and a hub correction raised Top-1 to 60.70%"),
+    5: ("All ten participants improved over the corrected baseline",
+        "All ten participants improved over the baseline"),
     4: ("Which image features best matched the EEG?",
         "A middle layer of CLIP was the best target for the EEG"),
     7: ("With 300 labels, Top-1 rose from 3.66% to 9.51%",
@@ -236,7 +238,7 @@ def slide8(page: fitz.Page):
     pg.replace("M1   Mid-level features", "Mid-level image features")
     pg.replace("M2   Five visual targets", "Five visual targets")
     pg.replace("M3   Trained on 1–4 trials", "Training on 1–4 trials")
-    pg.replace("M4   Per-user correction", "Per-user correction (final)")
+    pg.replace("M4   Per-user correction", "Ridge correction (final)")
     pg.replace("M4 beat M0 on Top-1 for all ten users. Mean Top-5 rose from 13.22% to 27.90%.",
                "The final model beat ATM-S for all ten users. Mean Top-5 rose from 13.22% to 27.90%.")
 
@@ -325,7 +327,7 @@ def slide11(page: fitz.Page):
 
 # ---------------------------------------------------------------- slide 4: known users, step by step
 STEPS = [("ATM-S\nbaseline", 25.15), ("Training\nrecipe", 38.60), ("One model\nfor all", 42.50),
-         ("Middle CLIP\nlayer", 48.95), ("Score\ncorrection", 60.70)]   # test Top-1, 80 trials, 10 people
+         ("Middle CLIP\nlayer", 48.95), ("Hub\ncorrection", 60.70)]   # test Top-1, 80 trials, 10 people
 
 
 def staircase_chart(w_pt, h_pt):
@@ -359,8 +361,9 @@ def slide4(page: fitz.Page):
     blocks = [
         ("Better training recipe", "+13.45", PLUM, "1–4 trial averages, warm-up and a regression loss."),
         ("One model for all ten people", "+3.90", PLUM, "Joint training, then a small adapter per person."),
-        ("Target and score correction", "+18.20", PINK,
-         "A middle CLIP layer (+6.45, slide 4) and score correction (+11.75, slide 5)."),
+        ("Target and hub correction", "+18.20", PINK,
+         "A middle CLIP layer (+6.45, slide 4) and a correction for images that win too often (+11.75, "
+         "slide 5)."),
     ]
     y = 160.0
     for title, gain, col, body in blocks:
@@ -371,7 +374,7 @@ def slide4(page: fitz.Page):
     pg.replace("Test accuracy (%)     •     10 users     •     80 trials per image     •     We correct each query "
                "independently using a training reference set.",
                "Test Top-1 (%)     •     10 users     •     80 trials per image     •     Raw scores for the first "
-               "four bars, then with score correction")
+               "four bars, then with the hub correction")
 
 
 # ---------------------------------------------------------------- slide 5: which image features
@@ -430,7 +433,6 @@ def slide5(page: fitz.Page):
         ("Why a middle layer?", "+6.45", PINK,
          "Image information in the EEG peaks about 110 ms after onset (Q&A 21), likely while vision is "
          "still mid-level."),
-        ("A caveat", "", PLUM, "That run also dropped the text loss, so the 6.45 points combine both changes."),
     ]
     y = 160.0
     for title, gain, col, body in blocks:
@@ -442,6 +444,10 @@ def slide5(page: fitz.Page):
 
 
 # ---------------------------------------------------------------- slide 9: "trials" instead of "viewings"
+def slide6(page: fitz.Page):
+    Page(page).replace("CORRECTED TEST TOP-1 BY PARTICIPANT", "HUB-CORRECTED TEST TOP-1 BY PARTICIPANT")
+
+
 def slide9(page: fitz.Page):
     pg = Page(page)
     pg.replace("NEW USERS     /     REPEATED VIEWINGS", "NEW USERS     /     REPEATED TRIALS", align="right")
@@ -733,7 +739,8 @@ def main():
     slide4(doc[3])
     slide5(doc[4])
     slide7(doc[6])
-    Page(doc[5]).move(fitz.Rect(575, 362, 912, 452), -18)   # slide 6: even gaps in the right column
+    Page(doc[5]).move(fitz.Rect(575, 362, 912, 452), -18)
+    slide6(doc[5])   # slide 6: even gaps in the right column
     slide8(doc[7])
     slide8_cut(doc[7])
     slide9(doc[8])
