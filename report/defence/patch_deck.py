@@ -379,9 +379,9 @@ def slide12(page: fitz.Page):
         y = 361.0 if k < 2 else 424.0
         pg.text(x, y, big, 17.0, PLUM, bold=True)
         pg.para(x, y + 18, 408, text, 13.0, BODY, lead=1.2)
-    pg.para(56.2, 503.0, 848, "To test it, we would first measure what a fully supervised structured adapter gains "
-                              "on our ten people. Then we would train the predictor on more people recorded on one "
-                              "device.", 12.0, NOTE)
+    pg.para(56.2, 503.0, 848, "We would first develop it where personalization data are plentiful, such as image "
+                              "generation, language models or recommender systems. Then we would test it on EEG, "
+                              "starting with a fully supervised structured adapter on our ten people.", 12.0, NOTE)
 
 
 def main():

@@ -52,3 +52,8 @@ viewings is what raises accuracy, from 9.5% with one viewing to about 50% with 8
 0.17 points with nine people. A structured adapter gives it more to say about each person, while
 still predicting few enough values to learn from a modest cohort. The first test is cheap: fit such an
 adapter with full labels on our ten people. If even that gains nothing, the idea has no room here.
+
+**If asked where to start:** personalization is the same problem in better-studied fields with far more
+users: per-user adapters for image generation, personalized language models, and cold-start users in
+recommender systems. We would show the method works there first, where thousands of users are cheap,
+then bring it to EEG.
